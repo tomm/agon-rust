@@ -107,6 +107,9 @@ line); `agon-mos/asm/libcalls_adl.s` adds the helpers it lacks or gets wrong.
   `NonZero`, `TryFrom`, `Step`, `Alignment`, `TypeId` (16 bytes is not a multiple of 3),
   `fmt::Arguments` tags its `&str` form with bit 23 (the stack is only byte aligned),
   word-at-a-time `str`/`memchr`/ASCII code aligns to `align_of::<usize>()` (= 1).
+* `core::ffi::c_int`/`c_uint` are `isize`/`usize` (C `int` is 24 bits, and those are the
+  only 24-bit Rust integers), so `c_int` and `isize` are the same type on this target.
+  `smoke` calls AgDev's `abs`/`labs`/`atoi`/`div` to check the C ABI.
 * compiler_builtins: the word-wise `memcpy`/`memmove`/`memset` paths need a power-of-two
   word size, so they are disabled for 3-byte words.
 * LLVM: `getReturnInfo` marks multi-register return parts as split (as the real

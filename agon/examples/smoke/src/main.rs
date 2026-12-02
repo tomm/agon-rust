@@ -97,6 +97,33 @@ fn split_pair(s: &str) -> (&str, &str) {
 }
 
 #[inline(never)]
+/// Calls into AgDev's C library: C `int` is 24 bits in ADL mode, `long` 32.
+#[cfg(target_arch = "ez80")]
+fn c_ffi() {
+    use core::ffi::{c_char, c_int, c_long};
+
+    #[repr(C)]
+    struct DivT {
+        quot: c_int,
+        rem: c_int,
+    }
+    unsafe extern "C" {
+        fn abs(x: c_int) -> c_int;
+        fn labs(x: c_long) -> c_long;
+        fn atoi(s: *const c_char) -> c_int;
+        fn div(n: c_int, d: c_int) -> DivT;
+    }
+
+    check("c_int is 24-bit", core::mem::size_of::<c_int>() == 3);
+    unsafe {
+        check("c abs", abs(bb(-1_000_000)) == 1_000_000);
+        check("c labs", labs(bb(-100_000_000)) == 100_000_000);
+        check("c atoi", atoi(bb(c"-4194303".as_ptr())) == -4_194_303);
+        let d = div(bb(-7_654_321), bb(1000));
+        check("c div", d.quot == -7654 && d.rem == -321);
+    }
+}
+
 fn fib(n: u32) -> u32 {
     if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
 }
@@ -181,6 +208,9 @@ pub extern "C" fn main() -> isize {
     let big: u128 = bb(u64::MAX as u128) * bb(3);
     check("u128 mul", big == 55340232221128654845);
     fmt_eq!("fmt u128", "55340232221128654845", "{}", big);
+
+    #[cfg(target_arch = "ez80")]
+    c_ffi();
 
     let fails = unsafe { FAILS };
     print!("\n{} failures\n", fails);

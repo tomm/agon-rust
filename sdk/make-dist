@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# Package the Agon Rust toolchain as a self-contained tarball:
+#
+#   sdk/make-dist [--no-agondev] [--out DIR] [--test]
+#
+# Takes the stage1 rustc built in rust/ (./x build --stage 1 compiler/rustc library), the
+# bootstrap's cargo, the standard library sources (for -Zbuild-std), the agon-mos runtime
+# and examples from agon/, and the needed parts of AgDev ($AGONDEV, default
+# ~/.local/agondev), and writes DIR/agon-rust-<date>-<commit>-x86_64-linux.tar.xz
+# (DIR defaults to dist/). Usage of the result: sdk/README.md (included as README.md).
+#
+# --no-agondev  leave AgDev out; users then need it installed (env.sh looks in $AGONDEV)
+# --test        unpack the tarball in a temporary directory and build programs for both
+#               targets with it, in a clean environment (no ~/.cargo, minimal PATH); runs
+#               them too if AGON_EMULATOR is set
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+sdk="$root/sdk"
+out="$root/dist"
+with_agondev=1
+run_test=0
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --no-agondev) with_agondev=0 ;;
+        --out) out="$2"; shift ;;
+        --test) run_test=1 ;;
+        *) echo "usage: $0 [--no-agondev] [--out DIR] [--test]" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+agondev="${AGONDEV:-$HOME/.local/agondev}"
+stage1="$root/rust/build/host/stage1"
+cargo_bin="$root/rust/build/x86_64-unknown-linux-gnu/stage0/bin/cargo"
+host=x86_64-unknown-linux-gnu
+
+die() { echo "make-dist: $*" >&2; exit 1; }
+[[ -x "$stage1/bin/rustc" ]] || die "no stage1 rustc: run ./x build --stage 1 compiler/rustc library in rust/"
+[[ -x "$cargo_bin" ]] || die "no bootstrap cargo at $cargo_bin"
+[[ $with_agondev == 0 || -x "$agondev/bin/ez80-none-elf-as" ]] || die "no AgDev at $agondev (set AGONDEV, or --no-agondev)"
+for repo in "$root" "$root/rust" "$root/llvm-compiler-ez80"; do
+    if [[ -n "$(git -C "$repo" status --porcelain --untracked-files=no)" ]]; then
+        echo "make-dist: warning: $repo has uncommitted changes" >&2
+    fi
+done
+# The rustc in stage1 must have been built from the current sources.
+if [[ -n "$(find "$root/rust/compiler" "$root/rust/library" -newer "$stage1/bin/rustc" -name '*.rs' -print -quit)" ]]; then
+    echo "make-dist: warning: rust/ sources are newer than the stage1 rustc; rebuild it?" >&2
+fi
+
+version="$(date +%Y%m%d)-$(git -C "$root" rev-parse --short HEAD)"
+name="agon-rust-$version"
+mkdir -p "$out"
+stage="$(mktemp -d "$out/.stage.XXXXXX")"
+trap 'rm -rf "$stage"' EXIT
+d="$stage/$name"
+mkdir -p "$d"
+
+# Copies the files git tracks under $2 (relative to repo $1, submodules included) to $3.
+copy_tracked() {
+    (cd "$1" && git ls-files -z --recurse-submodules -- "$2" | tar -c --null -T - -f -) | tar -x -C "$3"
+}
+
+echo "make-dist: toolchain" >&2
+tc="$d/toolchain"
+mkdir -p "$tc/bin" "$tc/lib/rustlib/src/rust"
+cp "$stage1/bin/rustc" "$tc/bin/"
+cp "$stage1"/lib/librustc_driver-*.so "$tc/lib/"
+cp -r "$stage1/lib/rustlib/$host" "$tc/lib/rustlib/"
+cp "$cargo_bin" "$tc/bin/"
+strip --strip-debug "$tc/bin/rustc" "$tc/bin/cargo" "$tc"/lib/librustc_driver-*.so
+find "$tc/lib/rustlib/$host" -name '*.so' -exec strip --strip-debug {} +
+# -Zbuild-std compiles core/compiler_builtins from sysroot/lib/rustlib/src/rust/library.
+copy_tracked "$root/rust" library "$tc/lib/rustlib/src/rust"
+
+if [[ $with_agondev == 1 ]]; then
+    echo "make-dist: AgDev parts" >&2
+    mkdir -p "$d/agondev/bin" "$d/agondev/lib" "$d/agondev/config"
+    for t in as ld ld.bfd objcopy objdump ar ranlib nm size readelf strip addr2line strings; do
+        cp "$agondev/bin/ez80-none-elf-$t" "$d/agondev/bin/"
+    done
+    cp "$agondev/lib/libagon.a" "$d/agondev/lib/"
+    cp "$agondev/config/linker.conf" "$d/agondev/config/"
+    cat > "$d/agondev/NOTICE" <<'NOTICE'
+These files come from AgDev (https://github.com/pcawte/AgDev), which is built on the
+CE-Programming toolchain (https://github.com/CE-Programming/toolchain):
+
+* bin/: GNU Binutils for ez80-none-elf (GPL-3.0-or-later; sources at
+  https://www.gnu.org/software/binutils/ and in the AgDev project).
+* lib/libagon.a, config/linker.conf: AgDev's C runtime and linker script; see the AgDev
+  and CE-Programming toolchain repositories for their licenses and sources.
+NOTICE
+fi
+
+echo "make-dist: runtime, examples, tools" >&2
+copy_tracked "$root/agon" agon-mos "$d"
+mkdir -p "$d/examples"
+for ex in hello smoke floats asm; do
+    copy_tracked "$root/agon/examples" "$ex" "$d/examples"
+done
+# The examples workspace: agon/'s profiles, with the examples as members.
+sed -e 's|^members = .*|members = ["hello", "smoke", "floats", "asm"]|' \
+    "$root/agon/Cargo.toml" > "$d/examples/Cargo.toml"
+# Programs use agon/'s cargo config, with agon-run found on PATH.
+mkdir -p "$d/examples/.cargo"
+sed -e 's|runner = "tools/agon-run"|runner = "agon-run"|' \
+    -e 's|^# Build for the Agon Light.*|# Build for the Agon Light (MOS) with the agon-rust toolchain.|' \
+    -e 's|^# Expects ~/.local/agondev/bin.*|# Needs env.sh sourced (PATH, RUSTC, AGONDEV).|' \
+    "$root/agon/.cargo/config.toml" > "$d/examples/.cargo/config.toml"
+grep -q 'runner = "agon-run"' "$d/examples/.cargo/config.toml" || die "cargo config: runner not rewritten"
+cp -r "$sdk/template" "$d/template"
+mkdir -p "$d/template/.cargo"
+sed -e 's|^target = "z80-agon-mos"|target = "@TARGET@"|' \
+    "$d/examples/.cargo/config.toml" > "$d/template/.cargo/config.toml"
+grep -q '@TARGET@' "$d/template/.cargo/config.toml" || die "cargo config: default target not found"
+mkdir -p "$d/bin"
+cp "$root/agon/tools/agon-run" "$sdk/bin/agon-new" "$d/bin/"
+cp "$sdk/env.sh" "$sdk/README.md" "$d/"
+
+{
+    echo "agon-rust $version"
+    echo "rust-agon             $(git -C "$root" rev-parse HEAD)"
+    echo "rust (agon)           $(git -C "$root/rust" rev-parse HEAD)"
+    echo "llvm-compiler-ez80    $(git -C "$root/llvm-compiler-ez80" rev-parse HEAD)"
+    echo "rustc                 $("$stage1/bin/rustc" --version)"
+    echo "cargo                 $("$cargo_bin" --version)"
+    [[ $with_agondev == 1 ]] && echo "AgDev binutils        $("$agondev/bin/ez80-none-elf-as" --version | head -1)"
+} > "$d/VERSION"
+
+tarball="$out/$name-x86_64-linux.tar.xz"
+echo "make-dist: writing $tarball" >&2
+tar -C "$stage" -c "$name" | xz -T0 -6 > "$tarball.tmp"
+mv "$tarball.tmp" "$tarball"
+echo "$tarball ($(du -h "$tarball" | cut -f1))"
+
+if [[ $run_test == 1 ]]; then
+    echo "make-dist: testing the tarball" >&2
+    t="$(mktemp -d)"
+    trap 'rm -rf "$stage" "$t"' EXIT
+    tar -C "$t" -xJf "$tarball"
+    # A clean environment: no ~/.cargo, nothing on PATH but the system, no AgDev unless
+    # bundled (else the given one).
+    env -i HOME="$t/home" PATH=/usr/local/bin:/usr/bin:/bin TERM="${TERM:-dumb}" \
+        ${AGON_EMULATOR:+AGON_EMULATOR="$AGON_EMULATOR"} ${AGON_MOS:+AGON_MOS="$AGON_MOS"} \
+        $([[ $with_agondev == 0 ]] && echo AGONDEV="$agondev") \
+        bash -euo pipefail -c '
+            mkdir -p "$HOME"
+            . "'"$t/$name"'/env.sh"
+            # Runs a cargo command; with an emulator, its output must contain $1.
+            expect() {
+                local want="$1" out
+                shift
+                out="$("$@" 2>&1)" || { echo "$out"; return 1; }
+                echo "$out"
+                if [[ -n "${AGON_EMULATOR:-}" ]] && ! grep -q "$want" <<<"$out"; then
+                    echo "make-dist: expected \"$want\" from: $*" >&2
+                    return 1
+                fi
+            }
+            cd "$HOME"
+            agon-new hello-z80
+            (cd hello-z80 && expect "Hello from Rust" cargo run --release)
+            agon-new --adl hello-adl
+            (cd hello-adl && expect "Hello from Rust" cargo run --release)
+            test -s hello-z80/target/z80-agon-mos/release/hello-z80.bin
+            test -s hello-adl/target/ez80-agon-mos/release/hello-adl.bin
+            cd "'"$t/$name"'/examples"
+            expect "^0 failures" cargo run -p smoke --release
+            expect "^0 failures" cargo run -p asm --release --target ez80-agon-mos
+        '
+    echo "make-dist: test passed" >&2
+fi

@@ -26,6 +26,7 @@ sum of squares 1..=10 = 385
 | `tools/agon-run` | cargo runner: ELF → MOS `.bin`, runs it in the headless Agon CLI emulator |
 | `tools/test-libcalls` | generated tests of `libcalls.s` and `float_z80.s` (results and register preservation) run in the emulator: 463 integer + 382 float cases, in four programs |
 | `tools/test-libcalls-adl` | the same for the ADL-mode helpers (`libcalls_adl.s`, `float_adl.s`, AgDev's `libagon.a`): 1372 tests. Both link the `compiler_builtins` rlib of the last build, so build a program for the target first; float cases come from `tools/float_cases.py` |
+| `../sdk/make-dist` | packages rustc, cargo, the library sources, `agon-mos`, the examples and the needed AgDev parts as `dist/agon-rust-<date>-<commit>-x86_64-linux.tar.xz` (`--test` checks the result in a clean environment); `../sdk/README.md` is the README for its users |
 | `../tools/z80trace` | runs a `.bin` on the `ez80` CPU core with an optional per-instruction trace (debugging); for ADL programs pass `_main`'s address as entry to skip AgDev's startup code |
 
 Requirements: AgDev (`~/.local/agondev/bin`: `ez80-none-elf-as`/`-ld`/`-objcopy`) and,

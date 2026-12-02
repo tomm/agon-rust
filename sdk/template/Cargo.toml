@@ -1,0 +1,20 @@
+[package]
+name = "@NAME@"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+agon-mos = { path = "@AGON_MOS@" }
+
+# Small code matters most (Z80-mode programs share one 64 KiB segment with their stack).
+[profile.dev]
+opt-level = "z"
+panic = "abort"
+debug = false
+lto = true
+
+[profile.release]
+opt-level = "z"
+panic = "abort"
+lto = true
+codegen-units = 1

@@ -1,16 +1,24 @@
 #!/usr/bin/env bash
 # Build the generated libcall test program (tools/gen-libcall-tests.py) against
 # agon-mos/asm/*.s and run it in the Agon CLI emulator. Prints "DONE <n>" when
-# finished; any "F<k>" before it is a failing test.
+# finished (once per part: the tests are split into several programs); any "F<k>"
+# before it is a failing test.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 rt="$here/../agon-mos"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-python3 -I "$here/gen-libcall-tests.py" > "$work/tests.s"
-for f in "$rt"/asm/crt0.s "$rt"/asm/mos.s "$rt"/asm/libcalls.s "$work/tests.s"; do
-    ez80-none-elf-as -march=ez80 -o "$work/$(basename "$f" .s).o" "$f"
+# The float helpers call compiler_builtins' soft-float routines: use the rlib of
+# the last z80-agon-mos build (build one first, e.g. `cargo build -p hello
+# --release --target z80-agon-mos`).
+cb="$(ls -t "$here"/../target/z80-agon-mos/*/build/compiler_builtins/*/out/libcompiler_builtins-*.rlib 2>/dev/null | head -1)"
+[ -n "$cb" ] || { echo "no compiler_builtins rlib: build a z80-agon-mos program first" >&2; exit 1; }
+for sel in int float:0/3 float:1/3 float:2/3; do
+    python3 -I "$here/gen-libcall-tests.py" "$sel" > "$work/tests.s"
+    for f in "$rt"/asm/crt0.s "$rt"/asm/mos.s "$rt"/asm/libcalls.s "$rt"/asm/float_z80.s "$work/tests.s"; do
+        ez80-none-elf-as -march=ez80 -o "$work/$(basename "$f" .s).o" "$f"
+    done
+    ez80-none-elf-ld --no-warn-rwx-segments --gc-sections -T "$rt/z80-agon.ld" -o "$work/t.elf" \
+        "$work"/crt0.o "$work"/mos.o "$work"/libcalls.o "$work"/float_z80.o "$work"/tests.o "$cb"
+    AGON_TIMEOUT="${AGON_TIMEOUT:-12}" "$here/agon-run" "$work/t.elf"
 done
-ez80-none-elf-ld --no-warn-rwx-segments --gc-sections -T "$rt/z80-agon.ld" -o "$work/t.elf" \
-    "$work"/crt0.o "$work"/mos.o "$work"/libcalls.o "$work"/tests.o
-AGON_TIMEOUT="${AGON_TIMEOUT:-12}" "$here/agon-run" "$work/t.elf"

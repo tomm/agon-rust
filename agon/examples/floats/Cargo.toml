@@ -1,0 +1,11 @@
+[package]
+name = "floats"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+agon-mos = { path = "../../agon-mos" }
+
+[features]
+# Z80 mode: build only the libm/`%` checks (they do not fit with the rest in 64 KiB).
+math = []

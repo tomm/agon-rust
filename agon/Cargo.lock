@@ -7,6 +7,20 @@ name = "agon-mos"
 version = "0.1.0"
 
 [[package]]
+name = "asm"
+version = "0.1.0"
+dependencies = [
+ "agon-mos",
+]
+
+[[package]]
+name = "floats"
+version = "0.1.0"
+dependencies = [
+ "agon-mos",
+]
+
+[[package]]
 name = "hello"
 version = "0.1.0"
 dependencies = [

@@ -24,8 +24,8 @@ fn main() {
     let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap();
 
     let (sources, march): (&[&str], &str) = match arch.as_str() {
-        "z80" => (&["crt0", "mos", "libcalls"], "-march=ez80"),
-        "ez80" => (&["mos_adl", "libcalls_adl"], "-march=ez80+full"),
+        "z80" => (&["crt0", "mos", "libcalls", "float_z80"], "-march=ez80"),
+        "ez80" => (&["mos_adl", "libcalls_adl", "float_adl"], "-march=ez80+full"),
         other => panic!("agon-mos: unsupported target_arch {other}"),
     };
 

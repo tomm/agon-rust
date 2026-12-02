@@ -10,12 +10,17 @@ agondev="${AGONDEV:-$HOME/.local/agondev}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 python3 -I "$here/gen-libcall-tests-adl.py" "$work/expect.json" > "$work/tests.s"
-for f in "$rt"/asm/libcalls_adl.s "$work/tests.s"; do
+# The float helpers call compiler_builtins' soft-float routines: use the rlib of
+# the last ez80-agon-mos build (build one first, e.g. `cargo build -p hello
+# --release --target ez80-agon-mos`).
+cb="$(ls -t "$here"/../target/ez80-agon-mos/*/build/compiler_builtins/*/out/libcompiler_builtins-*.rlib 2>/dev/null | head -1)"
+[ -n "$cb" ] || { echo "no compiler_builtins rlib: build an ez80-agon-mos program first" >&2; exit 1; }
+for f in "$rt"/asm/libcalls_adl.s "$rt"/asm/float_adl.s "$work/tests.s"; do
     ez80-none-elf-as -march=ez80+full -o "$work/$(basename "$f" .s).o" "$f"
 done
 ez80-none-elf-ld --no-warn-rwx-segments --gc-sections -L "$agondev/lib" -L "$agondev/config" \
     -T linker.conf --defsym=RAM_START=0x40000 --defsym=RAM_SIZE=0x70000 \
-    --defsym=_has_exit_handler=0 -o "$work/t.elf" "$work"/tests.o "$work"/libcalls_adl.o -lagon
+    --defsym=_has_exit_handler=0 -o "$work/t.elf" "$work"/tests.o "$work"/libcalls_adl.o "$work"/float_adl.o "$cb" -lagon
 AGON_TIMEOUT="${AGON_TIMEOUT:-20}" "$here/agon-run" "$work/t.elf" | tee "$work/out.txt"
 # Explain failures: which register bytes differ from what was expected.
 python3 -I - "$work/expect.json" "$work/out.txt" <<'PY'

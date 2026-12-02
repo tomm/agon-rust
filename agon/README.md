@@ -46,8 +46,10 @@ in `tools/env.sh`).
 
 ## Building the toolchain from scratch
 
-`rust` and `llvm-compiler-ez80` are submodules of the root repo (`git submodule update
---init` — not `--recursive`: rust's own submodules are fetched by bootstrap as needed).
+`rust` and `llvm-compiler-ez80` are submodules of the root repo. Their URLs are local
+paths, which git refuses for submodules by default, so initialise them with
+`git -c protocol.file.allow=always submodule update --init` (not `--recursive`: rust's
+own submodules are fetched by bootstrap as needed).
 rustc's config is `config/rust-bootstrap.toml`; link it into place with
 `ln -s ../config/rust-bootstrap.toml rust/bootstrap.toml`.
 

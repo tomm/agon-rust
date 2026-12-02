@@ -1,0 +1,18 @@
+# Build for the Agon Light (MOS, eZ80 in Z80 mode) with the stage1 rustc from ../rust.
+# Expects ~/.local/agondev/bin (ez80-none-elf-as/ld) on PATH; see tools/env.sh.
+
+[build]
+target = "z80-agon-mos"
+
+[unstable]
+build-std = ["core", "compiler_builtins"]
+build-std-features = ["compiler-builtins-mem"]
+
+[target.z80-agon-mos]
+# Converts the linked ELF into a MOS .bin and runs it in the Agon CLI emulator.
+runner = "tools/agon-run"
+rustflags = [
+    # Script found via the link search path set up by agon-mos/build.rs.
+    "-C", "link-arg=-Tz80-agon.ld",
+    "-C", "link-arg=--no-warn-rwx-segments",
+]

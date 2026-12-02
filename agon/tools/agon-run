@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Cargo runner for z80-agon-mos: turn the linked ELF into a MOS executable (.bin next to the
+# ELF) and run it in the headless Agon CLI emulator, printing what the program writes.
+#
+#   agon-run path/to/prog.elf
+#
+# Env: AGON_EMULATOR (agon-cli-emulator binary), AGON_MOS (MOS firmware),
+#      AGON_TIMEOUT (seconds to let the emulator run, default 10).
+set -euo pipefail
+
+elf="$1"
+bin="${elf%.elf}.bin"
+name="$(basename "$bin")"
+
+ez80-none-elf-objcopy -O binary "$elf" "$bin"
+echo "agon-run: $bin ($(stat -c %s "$bin") bytes)" >&2
+
+if [[ ! -x "${AGON_EMULATOR:-}" ]]; then
+    echo "agon-run: set AGON_EMULATOR to the agon-cli-emulator binary to run it" >&2
+    exit 0
+fi
+
+sd="$(mktemp -d)"
+trap 'rm -rf "$sd"' EXIT
+cp "$bin" "$sd/$name"
+
+# The emulator never exits by itself: feed it the commands, let it run, then stop it.
+# Output before the MOS prompt (VDP init chatter) is dropped.
+{ printf 'load %s\nrun\n' "$name"; sleep "${AGON_TIMEOUT:-10}"; } |
+    timeout "$(( ${AGON_TIMEOUT:-10} + 2 ))" "$AGON_EMULATOR" -u -z --sdcard "$sd" ${AGON_MOS:+--mos "$AGON_MOS"} 2>&1 |
+    sed -n '/^\/ \*run/,$p' | sed '1d' || true
+echo

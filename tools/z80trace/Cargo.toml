@@ -1,0 +1,10 @@
+[package]
+name = "z80trace"
+version = "0.1.0"
+edition = "2021"
+description = "Run an Agon Z80-mode MOS binary on the ez80 CPU core with MOS output stubs, optionally tracing every instruction"
+
+[dependencies]
+ez80 = { path = "/home/tom/mycode/agon/ez80" }
+
+[workspace]

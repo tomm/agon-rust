@@ -1,0 +1,8 @@
+[submodule "rust"]
+	path = rust
+	url = /home/tom/src/rust-agon/rust
+	branch = agon
+[submodule "llvm-compiler-ez80"]
+	path = llvm-compiler-ez80
+	url = /home/tom/src/rust-agon/llvm-compiler-ez80
+	branch = ce-z80

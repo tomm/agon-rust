@@ -1,0 +1,25 @@
+# Rust for Agon Light: build rustc against the CE-Programming (e)Z80 LLVM fork.
+profile = "compiler"
+change-id = "ignore"
+
+[llvm]
+download-ci-llvm = false
+
+[build]
+# The target's core/compiler_builtins are built on demand with cargo -Zbuild-std.
+target = ["x86_64-unknown-linux-gnu"]
+docs = false
+extended = false
+
+[rust]
+debug-assertions = false
+# Host std is only needed for build scripts; LLVM has assertions on, so a single
+# codegen unit takes ~20 minutes.
+codegen-units-std = 16
+download-rustc = false
+llvm-tools = false
+lld = false
+deny-warnings = false
+
+[target.x86_64-unknown-linux-gnu]
+llvm-config = "/home/tom/src/rust-agon/llvm-compiler-ez80/install/bin/llvm-config"

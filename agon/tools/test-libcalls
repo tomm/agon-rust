@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Build the generated libcall test program (tools/gen-libcall-tests.py) against
+# agon-mos/asm/*.s and run it in the Agon CLI emulator. Prints "DONE <n>" when
+# finished; any "F<k>" before it is a failing test.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+rt="$here/../agon-mos"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+python3 -I "$here/gen-libcall-tests.py" > "$work/tests.s"
+for f in "$rt"/asm/crt0.s "$rt"/asm/mos.s "$rt"/asm/libcalls.s "$work/tests.s"; do
+    ez80-none-elf-as -march=ez80 -o "$work/$(basename "$f" .s).o" "$f"
+done
+ez80-none-elf-ld --no-warn-rwx-segments --gc-sections -T "$rt/z80-agon.ld" -o "$work/t.elf" \
+    "$work"/crt0.o "$work"/mos.o "$work"/libcalls.o "$work"/tests.o
+AGON_TIMEOUT="${AGON_TIMEOUT:-12}" "$here/agon-run" "$work/t.elf"

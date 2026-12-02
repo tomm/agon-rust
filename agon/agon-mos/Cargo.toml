@@ -1,0 +1,11 @@
+[package]
+name = "agon-mos"
+version = "0.1.0"
+edition = "2024"
+description = "Runtime (startup code, linker script, MOS API) for Rust programs on Agon Light MOS in Z80 mode"
+links = "agon_mos_rt"
+
+[features]
+default = ["panic-handler"]
+# Provide a #[panic_handler] that prints the panic and exits to MOS.
+panic-handler = []

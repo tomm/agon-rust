@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["agon-mos", "examples/hello", "examples/smoke"]
+
+[profile.dev]
+opt-level = "z"
+panic = "abort"
+debug = false
+# Programs share one 64 KiB segment with their stack: without LTO, core::fmt
+# and compiler_builtins alone can fill most of it.
+lto = true
+
+[profile.release]
+opt-level = "z"
+panic = "abort"
+lto = true
+codegen-units = 1

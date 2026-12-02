@@ -16,3 +16,21 @@ rustflags = [
     "-C", "link-arg=-Tz80-agon.ld",
     "-C", "link-arg=--no-warn-rwx-segments",
 ]
+
+[target.ez80-agon-mos]
+runner = "tools/agon-run"
+rustflags = [
+    # AgDev's linker script and memory layout (agon-mos/build.rs adds its directory to the
+    # link search path); RAM_START/RAM_SIZE as in AgDev's makefile.inc.
+    "-C", "link-arg=-Tlinker.conf",
+    "-C", "link-arg=--defsym=RAM_START=0x40000",
+    "-C", "link-arg=--defsym=RAM_SIZE=0x70000",
+    "-C", "link-arg=--defsym=_has_exit_handler=0",
+    # AgDev's startup code reaches its exit path (.fini: ___exithl -> _exit -> __Exit, which
+    # restores SP/IY and returns to MOS with main's HL) by falling through from `call _main`.
+    # Nothing references it unless the program calls exit(), so --gc-sections would drop it.
+    "-C", "link-arg=--undefined=_exit",
+    "-C", "link-arg=--no-warn-rwx-segments",
+    # Last on the link line, so agon-mos's own helpers win and compiler_builtins can use it.
+    "-C", "link-arg=-lagon",
+]

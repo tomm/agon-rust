@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Build the generated ADL-mode libcall test program (tools/gen-libcall-tests-adl.py)
+# against agon-mos/asm/libcalls_adl.s and AgDev's libagon.a, linked the way
+# ez80-agon-mos programs are, and run it in the Agon CLI emulator. Prints
+# "DONE <n>" when finished; any "F<k>:<helper>" before it is a failing test.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+rt="$here/../agon-mos"
+agondev="${AGONDEV:-$HOME/.local/agondev}"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+python3 -I "$here/gen-libcall-tests-adl.py" "$work/expect.json" > "$work/tests.s"
+for f in "$rt"/asm/libcalls_adl.s "$work/tests.s"; do
+    ez80-none-elf-as -march=ez80+full -o "$work/$(basename "$f" .s).o" "$f"
+done
+ez80-none-elf-ld --no-warn-rwx-segments --gc-sections -L "$agondev/lib" -L "$agondev/config" \
+    -T linker.conf --defsym=RAM_START=0x40000 --defsym=RAM_SIZE=0x70000 \
+    --defsym=_has_exit_handler=0 -o "$work/t.elf" "$work"/tests.o "$work"/libcalls_adl.o -lagon
+AGON_TIMEOUT="${AGON_TIMEOUT:-20}" "$here/agon-run" "$work/t.elf" | tee "$work/out.txt"
+# Explain failures: which register bytes differ from what was expected.
+python3 -I - "$work/expect.json" "$work/out.txt" <<'PY'
+import json, re, sys
+expect = json.load(open(sys.argv[1]))
+order = ["F", "A", "AFU", "C", "B", "BCU", "E", "D", "DEU", "L", "H", "HLU",
+         "IXL", "IXH", "IXU", "IYL", "IYH", "IYU"]
+bits = {"Z": 6, "C": 0, "S": 7}
+for num, helper, dump in re.findall(r"F(\d+):(\w+)=([0-9a-f]{36})", open(sys.argv[2]).read()):
+    e = expect[str(int(num))]
+    got = dict(zip(order, bytes.fromhex(dump)))
+    bad = [f"{r}={got[r]:02x}(want {e['post'][r]:02x}{'' if e['pre'][r] == e['post'][r] else ', result'})"
+           for r in order if r in e["post"] and r not in e["clobber"] and got[r] != e["post"][r]]
+    bad += [f"flag {f}={bool(got['F'] >> bits[f] & 1)}" for f, want in e["flags"].items()
+            if bool(got["F"] >> bits[f] & 1) != want]
+    print(f"F{int(num)} {helper} {e['inputs']}: {', '.join(bad)}")
+PY

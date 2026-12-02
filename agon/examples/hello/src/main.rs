@@ -4,7 +4,7 @@
 use agon_mos::{println, write};
 
 #[unsafe(no_mangle)]
-pub extern "C" fn main() -> i16 {
+pub extern "C" fn main() -> isize {
     write(b"Hello from Rust on the Agon!\r\n");
 
     let mut sum: u16 = 0;

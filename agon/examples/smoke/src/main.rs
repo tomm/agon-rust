@@ -102,8 +102,9 @@ fn fib(n: u32) -> u32 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn main() -> i16 {
-    println!("Rust smoke test on Agon (Z80 mode)");
+pub extern "C" fn main() -> isize {
+    let mode = if cfg!(target_arch = "ez80") { "ADL" } else { "Z80" };
+    println!("Rust smoke test on Agon ({} mode)", mode);
 
     // 16-bit arithmetic
     let a: u16 = bb(40000);
@@ -190,5 +191,5 @@ pub extern "C" fn main() -> i16 {
         println!("now dividing by zero to test the panic handler:");
         let _ = bb(1u16) / zero;
     }
-    fails as i16
+    fails as isize
 }

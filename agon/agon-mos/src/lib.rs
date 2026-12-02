@@ -1,15 +1,17 @@
-//! Minimal runtime support for Rust programs on the Agon Light, running under MOS in
-//! eZ80 Z80 mode (target `z80-agon-mos`).
+//! Minimal runtime support for Rust programs on the Agon Light under MOS, either in eZ80
+//! Z80 mode (target `z80-agon-mos`, 16-bit) or ADL mode (target `ez80-agon-mos`, 24-bit).
 //!
 //! The program provides its entry point as
 //!
 //! ```ignore
 //! #[unsafe(no_mangle)]
-//! pub extern "C" fn main() -> i16 { 0 }
+//! pub extern "C" fn main() -> isize { 0 }
 //! ```
 //!
-//! which the startup code (`asm/crt0.s`) calls after setting up a stack at the top of the
-//! program's 64 KiB segment and clearing `.bss`. The return value is the MOS error code.
+//! (`isize` is the width of C `int` on both targets.) In Z80 mode our startup code
+//! (`asm/crt0.s`) calls it after setting up a stack at the top of the program's 64 KiB
+//! segment and clearing `.bss`; in ADL mode AgDev's startup code does. The return value is
+//! the MOS error code.
 
 #![no_std]
 
@@ -19,7 +21,7 @@ unsafe extern "C" {
     fn agon_putchar(c: u8);
     fn agon_write(buf: *const u8, len: u16);
     fn agon_getkey() -> u8;
-    fn agon_exit(code: i16) -> !;
+    fn agon_exit(code: isize) -> !;
 }
 
 /// Send one byte to the VDP (MOS `RST 10h`).
@@ -41,7 +43,7 @@ pub fn getkey() -> u8 {
 }
 
 /// Return to MOS immediately with the given error code.
-pub fn exit(code: i16) -> ! {
+pub fn exit(code: isize) -> ! {
     unsafe { agon_exit(code) }
 }
 

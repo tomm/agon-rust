@@ -1,8 +1,11 @@
-//! z80trace <prog.bin> [trace] [max-instructions]
+//! z80trace <prog.bin> [trace] [max-instructions] [entry]
 //!
 //! Loads a Z80-mode MOS executable at 0x040000 and calls it the way MOS does
 //! (CALL.IS from ADL mode with MBASE = 0x04). RST 10h/18h output is printed to
 //! stderr; with `trace`, every instruction and the registers go to stdout.
+//! ADL-mode (header byte 0x44 = 1) programs are called with CALL.LIL; `entry`
+//! (hex address) calls that instead of the load address, e.g. `_main` to skip
+//! AgDev's startup code, which waits for VDP replies this tool cannot give.
 use ez80::*;
 
 struct Mem(Vec<u8>);
@@ -19,15 +22,20 @@ fn main() {
     let bin = std::fs::read(&args[1]).expect("read binary");
     let trace = args.get(2).map(|s| s == "trace").unwrap_or(false);
     let max: u64 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(50_000_000);
+    let entry = args.get(4).map(|s| u32::from_str_radix(s.trim_start_matches("0x"), 16).expect("entry: hex address"));
 
     let mut m = Mem(vec![0; 1 << 24]);
     m.0[0x40000..0x40000 + bin.len()].copy_from_slice(&bin);
     // RST stubs return with RET.LIL, like MOS's handlers.
     for &v in &[0x08u32, 0x10, 0x18] { m.0[v as usize] = 0x5B; m.0[v as usize + 1] = 0xC9; }
-    // Caller: CALL.IS 0x0000 ; then a marker address to stop at.
+    // MOS header byte 0x44: 0 = Z80 mode, 1 = ADL mode.
+    let adl = bin.get(0x44) == Some(&1);
+    // Caller: CALL.IS 0x0000 (Z80 mode) or CALL.LIL 0x040000 (ADL); then a marker to stop at.
     let caller = 0x0B_0000usize;
-    m.0[caller..caller + 4].copy_from_slice(&[0x49, 0xCD, 0x00, 0x00]);
-    let done = (caller + 4) as u32;
+    let e = entry.unwrap_or(0x04_0000).to_le_bytes();
+    let call: &[u8] = if adl { &[0x5B, 0xCD, e[0], e[1], e[2]] } else { &[0x49, 0xCD, 0x00, 0x00] };
+    m.0[caller..caller + call.len()].copy_from_slice(call);
+    let done = (caller + call.len()) as u32;
 
     let mut cpu = Cpu::new_ez80();
     cpu.state.reg.adl = true;
@@ -40,13 +48,13 @@ fn main() {
     for n in 0..max {
         let pc = cpu.state.pc();
         if pc == done {
-            eprintln!("{out}\n[returned to MOS: HL={} after {n} instructions]", cpu.state.reg.get16(Reg16::HL));
+            eprintln!("{out}\n[returned to MOS: HL={} after {n} instructions]", cpu.state.reg.get24(Reg16::HL));
             return;
         }
         if pc == 0x10 {
             out.push(cpu.state.reg.get8(Reg8::A) as char);
         } else if pc == 0x18 {
-            let hl = cpu.state.reg.get16_mbase(Reg16::HL);
+            let hl = if adl { cpu.state.reg.get24(Reg16::HL) } else { cpu.state.reg.get16_mbase(Reg16::HL) };
             let len = cpu.state.reg.get16(Reg16::BC) as u32;
             for i in 0..len { out.push(m.peek(hl + i) as char); }
         } else if pc == 0x08 {

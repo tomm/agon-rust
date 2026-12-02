@@ -23,7 +23,8 @@ sum of squares 1..=10 = 385
 | `examples/hello`, `examples/smoke` | examples; `smoke` checks integer ops of every width, `core::fmt`, iterators, `dyn`, `u128`, panics |
 | `tools/agon-run` | cargo runner: ELF → MOS `.bin`, runs it in the headless Agon CLI emulator |
 | `tools/test-libcalls` | 463 generated tests of `libcalls.s` (results and register preservation) run in the emulator |
-| `../tools/z80trace` | runs a Z80-mode `.bin` on the `ez80` CPU core with an optional per-instruction trace (debugging) |
+| `tools/test-libcalls-adl` | the same for the ADL-mode helpers (`libcalls_adl.s` + AgDev's `libagon.a`): 998 tests |
+| `../tools/z80trace` | runs a `.bin` on the `ez80` CPU core with an optional per-instruction trace (debugging); for ADL programs pass `_main`'s address as entry to skip AgDev's startup code |
 
 Requirements: AgDev (`~/.local/agondev/bin`: `ez80-none-elf-as`/`-ld`/`-objcopy`) and,
 to run programs, `agon-cli-emulator` from fab-agon-emulator (`AGON_EMULATOR`, `AGON_MOS`
@@ -93,10 +94,45 @@ and `\` in embedded bitcode (the z80 GNU as rejects `\"`).
   rustc for build scripts): a DAGCombiner/legalizer infinite loop on `zext (load i24)`, and
   X86 FastISel opcode tables indexed by `VT - MVT::i8`.
 
+## `ez80-agon-mos` (ADL mode, 24-bit `usize`) — work in progress
+
+`$CARGO_BIN run -p hello --release --target ez80-agon-mos` builds a MOS program that runs in
+eZ80 ADL mode with 24-bit pointers and `usize`. Startup code, `exit` and most runtime
+helpers come from AgDev's `libagon.a` (linked with AgDev's `linker.conf`, last on the link
+line); `agon-mos/asm/libcalls_adl.s` adds the helpers it lacks or gets wrong.
+
+* rustc: `Integer::I24` (only ever the pointer-sized integer; no surface `i24`), 24-bit
+  pointer width accepted, `Arch::Ez80` sharing the Z80 C ABI, and the target spec.
+* core: `usize`/`isize` impls with `ActualT = usize` (no 24-bit primitive to delegate to),
+  `NonZero`, `TryFrom`, `Step`, `Alignment`, `TypeId` (16 bytes is not a multiple of 3),
+  `fmt::Arguments` tags its `&str` form with bit 23 (the stack is only byte aligned),
+  word-at-a-time `str`/`memchr`/ASCII code aligns to `align_of::<usize>()` (= 1).
+* compiler_builtins: the word-wise `memcpy`/`memmove`/`memset` paths need a power-of-two
+  word size, so they are disabled for 3-byte words.
+* LLVM: `getReturnInfo` marks multi-register return parts as split (as the real
+  assignment does), so an `i64` is returned in BC:UDE:UHL instead of being demoted to sret.
+* libagon.a's `__ldivu`/`__lremu` expect an older `__ldvrmu` (wrong results / A clobbered;
+  `__ldivs`/`__lrems` call them) and its `__scmpzero`/`__llcmpzero` clobber the upper byte
+  of an input register: replaced in `libcalls_adl.s`.
+
+* LLVM: frame-offset fix-ups that wrap an `ADD` in `PUSH AF`/`POP AF` to keep the flags
+  marked A as unread (`undef`), so MachineCopyPropagation deleted copies into A that were
+  live across them (lost the top byte of 32-bit values in E/A under register pressure; seen
+  as wrong `u64`/`u128` multiplies). The PUSH now reads A when A is live; the liveness scan
+  also counts an instruction that reads and writes a register (`ADC`) as a use.
+
+Status: `hello` and `smoke` pass on `ez80-agon-mos` in dev and release (0 failures,
+including `u128`, formatting and the panic handler).
+AgDev's startup code reaches its exit path (`.fini`) by falling through from `call _main`,
+so `.cargo/config.toml` passes `--undefined=_exit` to keep `--gc-sections` from dropping it.
+After changing anything under `../rust/library`, `rm -rf target/ez80-agon-mos`: cargo does
+not always rebuild `core` for `-Zbuild-std`.
+
 ## Known limits / next steps
 
-* Only Z80 mode (64 KiB). The ADL (24-bit) target needs 24-bit `usize` support in rustc.
+* ADL mode is a work in progress (see above).
 * No inline `asm!` support for Z80 yet; MOS calls go through `agon-mos/asm/mos.s`.
-* Floating point needs the CE float helpers (`__fadd`, …) which are not implemented yet.
+* Floating point needs the CE float helpers (`__fadd`, …) which are not implemented yet
+  for Z80 mode (libagon.a has them for ADL mode; untested).
 * Atomics: `max_atomic_width = 0`.
 * The Fab emulator misbehaves on pushes from SP = 0, so the stack starts at `0xFFFE`.

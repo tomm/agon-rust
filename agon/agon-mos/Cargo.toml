@@ -6,7 +6,10 @@ description = "Runtime (MOS API, runtime helpers, heap, panic handler) for Rust 
 links = "agon_mos_rt"
 
 [features]
-default = ["panic-handler", "global-allocator"]
+default = ["panic-handler", "global-allocator", "alloc"]
+# Parts of io/fs/env that return owned data (fs::read, Read::read_to_end, env::current_dir,
+# ...); needs a global allocator, ours or the program's.
+alloc = []
 # Make agon_mos::Malloc (AgDev's malloc/free) the #[global_allocator], for `alloc`.
 global-allocator = []
 # Provide a #[panic_handler] that prints the panic and exits to MOS.

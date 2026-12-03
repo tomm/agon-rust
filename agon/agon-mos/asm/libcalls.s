@@ -164,3 +164,90 @@ __lremu:
 	pop	ix
 	pop	af
 	ret
+
+	; ---- count trailing zeros: __bcttz/__scttz/__icttz/__lcttz/__i48cttz/__llcttz
+	; (u8 in A, u16 in HL, u24 in UHL, u32 in E:UHL, u48 in UDE:UHL, u64 in
+	; BC:UDE:UHL). The count is returned in A (the width for 0); only A and the
+	; flags change. The backend calls these for trailing_zeros(); libagon.a only has
+	; the ctlz ones.
+	.section .text.agon_cttz,"ax",@progbits
+	.global	__bcttz, __scttz, __icttz, __lcttz, __i48cttz, __llcttz
+	; In: HL = lowest byte of the value in memory, B = its length in bytes.
+	; Out: A = trailing zero bits. Clobbers BC, HL, flags.
+agon_ctz_mem:
+	xor	a, a
+.Lctz_byte:
+	ld	c, (hl)
+	inc	hl
+	inc	c
+	dec	c
+	jr	nz, .Lctz_bit
+	add	a, 8
+	djnz	.Lctz_byte
+	ret
+.Lctz_bit:
+	rr	c
+	ret	c
+	inc	a
+	jr	.Lctz_bit
+
+__bcttz:
+	push	hl
+	push	bc
+	ld	l, a
+	ld	b, 1
+	push	hl
+	ld	hl, 0
+	add	hl, sp
+	call	agon_ctz_mem
+	pop	hl
+	pop	bc
+	pop	hl
+	ret
+__scttz:
+	push	hl
+	push	bc
+	ld	b, 2
+	jr	.Lctz_hl
+__icttz:
+	push	hl
+	push	bc
+	ld	b, 3
+.Lctz_hl:			; stack: BC, then the value from HL
+	ld	hl, 3
+	add	hl, sp
+	call	agon_ctz_mem
+	pop	bc
+	pop	hl
+	ret
+__lcttz:
+	push	de
+	push	hl
+	push	bc
+	ld	b, 4
+	jr	.Lctz_dehl
+__i48cttz:
+	push	de
+	push	hl
+	push	bc
+	ld	b, 6
+.Lctz_dehl:			; stack: BC, then UHL, UDE: the value low byte first
+	ld	hl, 3
+	add	hl, sp
+	call	agon_ctz_mem
+	pop	bc
+	pop	hl
+	pop	de
+	ret
+__llcttz:
+	push	bc
+	push	de
+	push	hl
+	ld	hl, 0
+	add	hl, sp
+	ld	b, 8
+	call	agon_ctz_mem
+	pop	hl
+	pop	de
+	pop	bc
+	ret

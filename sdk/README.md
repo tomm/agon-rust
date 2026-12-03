@@ -17,10 +17,10 @@ and inline assembly (`asm!`).
 | `env.sh` | source this: puts the toolchain on `PATH` and sets `RUSTC`, `AGONDEV`, `RUSTC_BOOTSTRAP` |
 | `toolchain/` | `rustc` (built against CE-Programming's eZ80 LLVM fork), `cargo`, host `std` for build scripts, the `core`/`compiler_builtins` sources that `-Zbuild-std` compiles |
 | `agondev/` | the parts of [AgDev](https://github.com/pcawte/AgDev) used: GNU binutils for `ez80-none-elf` (assembler, linker, `objcopy`, …), `libagon.a` and `linker.conf` (startup code, C library). Missing if the tarball was made with `--no-agondev`: then install AgDev and set `AGONDEV` |
-| `agon-mos/` | runtime crate every program depends on: startup/exit, MOS calls, `print!`/`println!`, panic handler, global allocator, the runtime helpers the compiler calls |
+| `agon-mos/` | runtime crate every program depends on: startup/exit, MOS calls, `print!`/`println!`, panic handler, global allocator, files and directories (`fs`, `io`, `env`), the runtime helpers the compiler calls |
 | `bin/agon-new` | creates a new project |
-| `bin/agon-run` | cargo runner: turns the linked ELF into a MOS `.bin`, and runs it in the emulator if `AGON_EMULATOR` is set |
-| `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`) |
+| `bin/agon-run` | cargo runner: turns the linked ELF into a MOS `.bin`, and runs it in the emulator if `AGON_EMULATOR` is set (`AGON_SDCARD_IMG=1`: on a FAT SD card image; see Files) |
+| `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`), `files` (`agon_mos::fs`) |
 | `VERSION` | the git commits this was built from |
 
 ## Requirements
@@ -62,7 +62,7 @@ $ cargo run -p smoke --release
 $ export AGON_EMULATOR=/path/to/agon-cli-emulator
 $ export AGON_MOS=/path/to/mos_platform.bin     # if not in the emulator's default place
 $ cargo run --release
-agon-run: target/ez80-agon-mos/release/mygame.bin (4224 bytes)
+agon-run: target/ez80-agon-mos/release/mygame.bin (4211 bytes)
 Hello from Rust on the Agon!
 ```
 
@@ -86,7 +86,7 @@ pub extern "C" fn main() -> isize {
 ```
 
 `agon_mos` provides `print!`/`println!` (VDU output), `putchar`, `write`, `getkey`,
-`exit`, a panic handler and a heap. For anything else, call MOS with inline assembly
+`exit`, a panic handler, a heap and file access. For anything else, call MOS with inline assembly
 (below).
 
 ### Heap
@@ -112,6 +112,38 @@ keep memory above the program's stack for other uses. When it runs out, `try_res
 returns an error and other allocations panic ("memory allocation of N bytes failed").
 To use your own allocator, depend on `agon-mos` with `default-features = false,
 features = ["panic-handler"]`.
+
+### Files
+
+`agon_mos::fs`, `agon_mos::io` and `agon_mos::env` give files and directories on the SD
+card through MOS's FatFs calls (MOS 3.0 or later), with an API like `std`'s:
+
+```rust
+use agon_mos::fs::{self, File, OpenOptions};
+use agon_mos::io::{Read, Seek, SeekFrom, Write};
+
+fs::create_dir_all("saves")?;
+let mut f = File::create("saves/slot1.dat")?;
+write!(f, "level {}\n", 3)?;
+f.write_all(&[1, 2, 3])?;
+
+let text = fs::read_to_string("readme.txt")?;   // needs alloc (default)
+for entry in fs::read_dir("/")? {
+    let entry = entry?;
+    println!("{} {}", entry.file_name(), entry.metadata()?.len());
+}
+```
+
+`io::Read`/`Write`/`Seek` are this crate's own traits (there is no `std::io`); errors are
+`io::Error`, with an `ErrorKind` and the FatFs status (`raw_os_error`). Paths are `&str`,
+absolute or relative to the current directory (`env::set_current_dir`); MOS path prefixes
+and system variables are not expanded. At most 8 files and 4 directory listings can be
+open at once. See `examples/files`.
+
+In the emulator, run file programs with `AGON_SDCARD_IMG=1` (needs `mkfs.fat` and `mcopy`
+from dosfstools/mtools): the SD card is then a FAT image, served by MOS's own FatFs. The
+default host-directory SD card emulates FatFs calls, not all of them faithfully (e.g.
+`sync_all` fails and a file's size is not updated by writes).
 
 ### Inline assembly
 

@@ -48,6 +48,7 @@ GROUPS = {
     "UHL": ["L", "H", "HLU"], "UBC": ["C", "B", "BCU"],
     "E:UHL": ["L", "H", "HLU", "E"], "A:UBC": ["C", "B", "BCU", "A"],
     "BC:UDE:UHL": ["L", "H", "HLU", "E", "D", "DEU", "C", "B"],
+    "UDE:UHL": ["L", "H", "HLU", "E", "D", "DEU"],
 }
 
 def put(state, group, value):
@@ -122,6 +123,15 @@ def unary(bits, k=6):
 # Signed compare helpers leave "less than" as S xor V; the backend always folds
 # it into S with this (buildSCMP).
 SETFLAG = ("call pe, __setflag",)
+
+# ---- count trailing zeros (agon-mos libcalls.s) ----
+def ctz(v, bits):
+    return next((i for i in range(bits) if v >> i & 1), bits)
+for helper, bits, group in (("__bcttz", 8, "A"), ("__scttz", 16, "HL"), ("__icttz", 24, "UHL"),
+                            ("__lcttz", 32, "E:UHL"), ("__i48cttz", 48, "UDE:UHL"),
+                            ("__llcttz", 64, "BC:UDE:UHL")):
+    for a in vals(bits, 3) + [1 << random.randrange(bits) for _ in range(4)]:
+        test(helper, [(group, a)], [("A", ctz(a, bits))])
 
 # ---- 8-bit ----
 for helper, f in (("__bshl", lambda a, b: (a << b) & M8),
@@ -225,7 +235,7 @@ for helper, f in (("__lshl", lambda a, b: (a << b) & M32),
 for a, b in pairs(32, 6) + [(v, v) for v in vals(32, 2)]:
     test("__lcmpu", [("E:UHL", a), ("A:UBC", b)], [], flags={"Z": a == b, "C": a < b})
     test("__lcmps", [("E:UHL", a), ("A:UBC", b)], [], after=SETFLAG,
-         flags={"Z": a == b, "S": s(a, 32) < s(b, 32)})
+         flags={"S": s(a, 32) < s(b, 32)})  # only S is used (EQ/NE use the unsigned helpers)
 for a in vals(32, 2):
     test("__lcmpzero", [("E:UHL", a)], [], flags={"Z": a == 0, "S": a >> 31 == 1})
 
@@ -265,7 +275,7 @@ for a, b in pairs(64, 5) + [(v, v) for v in vals(64, 2)]:
     test("__llcmpu", [("BC:UDE:UHL", a)], [], stack=slots64(b),
          flags={"Z": a == b, "C": a < b})
     test("__llcmps", [("BC:UDE:UHL", a)], [], stack=slots64(b), after=SETFLAG,
-         flags={"Z": a == b, "S": s(a, 64) < s(b, 64)})
+         flags={"S": s(a, 64) < s(b, 64)})  # only S is used (EQ/NE use the unsigned helpers)
 for a in vals(64, 2):
     test("__llcmpzero", [("BC:UDE:UHL", a)], [], flags={"Z": a == 0, "S": a >> 63 == 1})
 

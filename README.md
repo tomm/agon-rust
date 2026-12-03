@@ -95,7 +95,7 @@ export AGON_MOS=/path/to/mos_platform.bin
 . tools/env.sh            # AgDev on PATH, RUSTC=stage1 rustc, CARGO_BIN=bootstrap cargo
 $CARGO_BIN run -p hello --release
 $CARGO_BIN run -p smoke --release   # broad test; prints "0 failures"
-tools/test-libcalls                 # runtime helper tests; prints "DONE 1372"
+tools/test-libcalls                 # runtime helper tests; prints "DONE 1471"
 ```
 
 The first build compiles `core`, `alloc` and `compiler_builtins` for the target (about a

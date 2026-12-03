@@ -11,7 +11,8 @@
 #
 # --no-agondev  leave AgDev out; users then need it installed (env.sh looks in $AGONDEV)
 # --test        unpack the tarball in a temporary directory and build programs with it
-#               (a new project from agon-new, and the smoke, asm and heap examples) in a
+#               (a new project from agon-new, and the smoke, asm, heap and files
+#               examples; files only with mkfs.fat and mcopy) in a
 #               clean environment (no ~/.cargo, minimal PATH); runs them too if
 #               AGON_EMULATOR is set
 set -euo pipefail
@@ -97,11 +98,11 @@ fi
 echo "make-dist: runtime, examples, tools" >&2
 copy_tracked "$root/agon" agon-mos "$d"
 mkdir -p "$d/examples"
-for ex in hello smoke floats asm heap; do
+for ex in hello smoke floats asm heap files; do
     copy_tracked "$root/agon/examples" "$ex" "$d/examples"
 done
 # The examples workspace: agon/'s profiles, with the examples as members.
-sed -e 's|^members = .*|members = ["hello", "smoke", "floats", "asm", "heap"]|' \
+sed -e 's|^members = .*|members = ["hello", "smoke", "floats", "asm", "heap", "files"]|' \
     "$root/agon/Cargo.toml" > "$d/examples/Cargo.toml"
 # Programs use agon/'s cargo config, with agon-run found on PATH.
 mkdir -p "$d/examples/.cargo"
@@ -165,6 +166,12 @@ if [[ $run_test == 1 ]]; then
             expect "^0 failures" cargo run -p smoke --release
             expect "^0 failures" cargo run -p asm --release
             expect "^0 failures" cargo run -p heap --release
+            # files needs MOS'"'"'s own FatFs: an SD card image (mkfs.fat, mcopy).
+            if command -v mkfs.fat >/dev/null && command -v mcopy >/dev/null; then
+                AGON_SDCARD_IMG=1 AGON_TIMEOUT=30 expect "^0 failures" cargo run -p files --release
+            else
+                echo "make-dist: no mkfs.fat/mcopy: not running the files example" >&2
+            fi
         '
     echo "make-dist: test passed" >&2
 fi

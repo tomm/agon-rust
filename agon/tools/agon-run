@@ -5,7 +5,10 @@
 #   agon-run path/to/prog.elf
 #
 # Env: AGON_EMULATOR (agon-cli-emulator binary), AGON_MOS (MOS firmware),
-#      AGON_TIMEOUT (seconds to let the emulator run, default 10).
+#      AGON_TIMEOUT (seconds to let the emulator run, default 10),
+#      AGON_SDCARD_IMG=1: run from a fresh FAT SD card image (needs mkfs.fat and mcopy from
+#      mtools), so file access goes through MOS's own FatFs; by default the emulator maps
+#      the SD card to a host directory and emulates FatFs calls (not all of them faithfully).
 set -euo pipefail
 
 elf="$1"
@@ -22,11 +25,18 @@ fi
 
 sd="$(mktemp -d)"
 trap 'rm -rf "$sd"' EXIT
-cp "$bin" "$sd/$name"
+if [ "${AGON_SDCARD_IMG:-0}" = 1 ]; then
+    mkfs.fat -C "$sd/sd.img" 32768 >/dev/null
+    mcopy -i "$sd/sd.img" "$bin" "::$name"
+    card=(--sdcard-img "$sd/sd.img")
+else
+    cp "$bin" "$sd/$name"
+    card=(--sdcard "$sd")
+fi
 
 # The emulator never exits by itself: feed it the commands, let it run, then stop it.
 # Output before the MOS prompt (VDP init chatter) is dropped.
 { printf 'load %s\nrun\n' "$name"; sleep "${AGON_TIMEOUT:-10}"; } |
-    timeout "$(( ${AGON_TIMEOUT:-10} + 2 ))" "$AGON_EMULATOR" -u -z --sdcard "$sd" ${AGON_MOS:+--mos "$AGON_MOS"} 2>&1 |
+    timeout "$(( ${AGON_TIMEOUT:-10} + 2 ))" "$AGON_EMULATOR" -u -z "${card[@]}" ${AGON_MOS:+--mos "$AGON_MOS"} 2>&1 |
     sed -n '/^\/ \*run/,$p' | sed '1d' || true
 echo

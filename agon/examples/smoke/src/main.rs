@@ -113,6 +113,12 @@ fn c_ffi() {
         fn div(n: c_int, d: c_int) -> DivT;
     }
 
+    check("trailing_zeros", bb(0x80u8).trailing_zeros() == 7 && bb(0x0100u16).trailing_zeros() == 8
+        && bb(0x40_0000usize).trailing_zeros() == 22 && bb(0usize).trailing_zeros() == 24
+        && bb(0x8000_0000u32).trailing_zeros() == 31 && bb(1u64 << 40).trailing_zeros() == 40
+        && bb(0u64).trailing_zeros() == 64 && bb(1u128 << 100).trailing_zeros() == 100);
+    check("leading_zeros", bb(1u8).leading_zeros() == 7 && bb(1usize).leading_zeros() == 23
+        && bb(1u32).leading_zeros() == 31 && bb(1u64).leading_zeros() == 63);
     check("c_int is 24-bit", core::mem::size_of::<c_int>() == 3);
     unsafe {
         check("c abs", abs(bb(-1_000_000)) == 1_000_000);

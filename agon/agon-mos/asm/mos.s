@@ -47,3 +47,98 @@ _agon_getkey:
 	.global	_agon_exit
 _agon_exit:
 	jp	_exit
+
+	; ---- MOS FatFs calls (agon_mos::fs) -----------------------------------
+	;
+	; uint8_t agon_ffs_xxx(arg1, arg2, arg3): calls MOS function A with
+	; HL = arg1, DE = arg2, BC = arg3 (whichever the call uses; slots past the
+	; real arguments are read but ignored) and returns A, the FRESULT/status.
+	; IX is saved around the call (callee-saved in the C ABI).
+	.section .text.agon_ffs,"ax",@progbits
+agon_ffs_call:
+	push	ix
+	ld	iy, 0
+	add	iy, sp
+	ld	hl, (iy + 6)
+	ld	de, (iy + 9)
+	ld	bc, (iy + 12)
+	rst.lil	0x08
+	pop	ix
+	ret
+
+	; uint8_t agon_ffs_fread/fwrite(FIL *, void *buf, size_t len, size_t *done)
+	; MOS returns the FRESULT in A and the byte count in BC.
+agon_ffs_rw:
+	push	ix
+	ld	iy, 0
+	add	iy, sp
+	ld	hl, (iy + 6)
+	ld	de, (iy + 9)
+	ld	bc, (iy + 12)
+	rst.lil	0x08
+	ld	iy, 0
+	add	iy, sp
+	ld	hl, (iy + 15)
+	ld	(hl), bc
+	pop	ix
+	ret
+
+	.global	_agon_ffs_fopen, _agon_ffs_fclose, _agon_ffs_fread, _agon_ffs_fwrite
+	.global	_agon_ffs_ftruncate, _agon_ffs_fsync, _agon_ffs_ftell, _agon_ffs_fsize
+	.global	_agon_ffs_dopen, _agon_ffs_dclose, _agon_ffs_dread, _agon_ffs_stat
+	.global	_agon_ffs_unlink, _agon_ffs_rename, _agon_ffs_mkdir, _agon_ffs_getcwd
+	.global	_agon_ffs_flseek_p, _agon_mos_cd
+_agon_ffs_fopen:		; (FIL *, const char *path, uint8_t mode)
+	ld	a, 0x80
+	jp	agon_ffs_call
+_agon_ffs_fclose:		; (FIL *)
+	ld	a, 0x81
+	jp	agon_ffs_call
+_agon_ffs_fread:
+	ld	a, 0x82
+	jp	agon_ffs_rw
+_agon_ffs_fwrite:
+	ld	a, 0x83
+	jp	agon_ffs_rw
+_agon_ffs_ftruncate:		; (FIL *): truncate at the file pointer
+	ld	a, 0x85
+	jp	agon_ffs_call
+_agon_ffs_fsync:		; (FIL *)
+	ld	a, 0x86
+	jp	agon_ffs_call
+_agon_ffs_ftell:		; (FIL *, uint32_t *pos)
+	ld	a, 0x8D
+	jp	agon_ffs_call
+_agon_ffs_fsize:		; (FIL *, uint32_t *size)
+	ld	a, 0x8F
+	jp	agon_ffs_call
+_agon_ffs_dopen:		; (DIR *, const char *path)
+	ld	a, 0x91
+	jp	agon_ffs_call
+_agon_ffs_dclose:		; (DIR *)
+	ld	a, 0x92
+	jp	agon_ffs_call
+_agon_ffs_dread:		; (DIR *, FILINFO *)
+	ld	a, 0x93
+	jp	agon_ffs_call
+_agon_ffs_stat:		; (FILINFO *, const char *path)
+	ld	a, 0x96
+	jp	agon_ffs_call
+_agon_ffs_unlink:		; (const char *path): file or empty directory
+	ld	a, 0x97
+	jp	agon_ffs_call
+_agon_ffs_rename:		; (const char *from, const char *to)
+	ld	a, 0x98
+	jp	agon_ffs_call
+_agon_ffs_mkdir:		; (const char *path)
+	ld	a, 0x9B
+	jp	agon_ffs_call
+_agon_ffs_getcwd:		; (char *buf, size_t len): BC = length, so pass it third
+	ld	a, 0x9E
+	jp	agon_ffs_call
+_agon_ffs_flseek_p:		; (FIL *, uint32_t *offset)
+	ld	a, 0xA6
+	jp	agon_ffs_call
+_agon_mos_cd:			; (const char *path): mos_cd, MOS status
+	ld	a, 0x03
+	jp	agon_ffs_call

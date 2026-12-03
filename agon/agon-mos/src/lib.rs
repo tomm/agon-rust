@@ -13,6 +13,13 @@
 
 #![no_std]
 
+#[cfg(feature = "alloc")]
+extern crate alloc;
+
+pub mod env;
+pub mod fs;
+pub mod io;
+
 use core::fmt;
 
 unsafe extern "C" {

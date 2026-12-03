@@ -5,9 +5,10 @@ A `no_std` Rust toolchain for Agon MOS programs, for x86-64 Linux. The target is
 space (programs load at `0x040000` and have up to 448 KiB). Programs use AgDev's startup
 code and `libagon.a` (its C library can be called too).
 
-You get `core` (no `std`, no heap), `core::fmt` printing, integers of every width up to
-`u128`, `f32`/`f64` (IEEE soft-float, including formatting and parsing), panics (print the
-message and exit to MOS) and inline assembly (`asm!`).
+You get `core` and `alloc` (no `std`), `core::fmt` printing, a heap (`Box`, `Vec`,
+`String`, `format!`, collections), integers of every width up to `u128`, `f32`/`f64` (IEEE
+soft-float, including formatting and parsing), panics (print the message and exit to MOS)
+and inline assembly (`asm!`).
 
 ## Contents
 
@@ -16,10 +17,10 @@ message and exit to MOS) and inline assembly (`asm!`).
 | `env.sh` | source this: puts the toolchain on `PATH` and sets `RUSTC`, `AGONDEV`, `RUSTC_BOOTSTRAP` |
 | `toolchain/` | `rustc` (built against CE-Programming's eZ80 LLVM fork), `cargo`, host `std` for build scripts, the `core`/`compiler_builtins` sources that `-Zbuild-std` compiles |
 | `agondev/` | the parts of [AgDev](https://github.com/pcawte/AgDev) used: GNU binutils for `ez80-none-elf` (assembler, linker, `objcopy`, …), `libagon.a` and `linker.conf` (startup code, C library). Missing if the tarball was made with `--no-agondev`: then install AgDev and set `AGONDEV` |
-| `agon-mos/` | runtime crate every program depends on: startup/exit, MOS calls, `print!`/`println!`, panic handler, the runtime helpers the compiler calls |
+| `agon-mos/` | runtime crate every program depends on: startup/exit, MOS calls, `print!`/`println!`, panic handler, global allocator, the runtime helpers the compiler calls |
 | `bin/agon-new` | creates a new project |
 | `bin/agon-run` | cargo runner: turns the linked ELF into a MOS `.bin`, and runs it in the emulator if `AGON_EMULATOR` is set |
-| `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm` |
+| `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`) |
 | `VERSION` | the git commits this was built from |
 
 ## Requirements
@@ -85,8 +86,32 @@ pub extern "C" fn main() -> isize {
 ```
 
 `agon_mos` provides `print!`/`println!` (VDU output), `putchar`, `write`, `getkey`,
-`exit` and a panic handler. For anything else, call MOS with inline assembly (`asm!`,
-no feature attribute needed):
+`exit`, a panic handler and a heap. For anything else, call MOS with inline assembly
+(below).
+
+### Heap
+
+`agon_mos` sets up a global allocator (AgDev's `malloc`/`free`, shared with C code), so
+heap types work after `extern crate alloc;`:
+
+```rust
+extern crate alloc;
+use alloc::{format, string::String, vec::Vec};
+
+let mut v: Vec<u32> = (1..=10).collect();
+v.push(11);
+let s: String = format!("{} items, sum {}", v.len(), v.iter().sum::<u32>());
+```
+
+The heap is the RAM between the program's data and the stack (about 448 KiB minus the
+program), less 4 KiB kept free below the stack pointer. When it runs out, `try_reserve`
+returns an error and other allocations panic ("memory allocation of N bytes failed").
+To use your own allocator, depend on `agon-mos` with `default-features = false,
+features = ["panic-handler"]`.
+
+### Inline assembly
+
+`asm!` needs no feature attribute:
 
 ```rust
 use core::arch::asm;
@@ -116,11 +141,11 @@ assertions and overflow checks, which make programs much bigger.
 * The toolchain is a nightly-style compiler; `env.sh` sets `RUSTC_BOOTSTRAP=1` so that
   `-Zbuild-std` works. It also puts this `cargo` first on
   `PATH`; in another shell your normal Rust toolchain is unaffected.
-* `core` and `compiler_builtins` are compiled from source for each project on its first
+* `core`, `alloc` and `compiler_builtins` are compiled from source for each project on its first
   build (`-Zbuild-std`, configured in `.cargo/config.toml`); that takes a minute. The
   first build may also need network access to fetch the crate index for the standard
   library's dependencies.
-* No `std`, `alloc` (no heap), threads or atomics.
+* No `std`, threads or atomics.
 * Programs must not be put in the same cargo workspace as crates for other targets: the
   config applies `-Zbuild-std` to everything.
 * After replacing the toolchain with a newer build, run `cargo clean`: cargo does not

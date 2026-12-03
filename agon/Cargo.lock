@@ -21,6 +21,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "heap"
+version = "0.1.0"
+dependencies = [
+ "agon-mos",
+]
+
+[[package]]
 name = "hello"
 version = "0.1.0"
 dependencies = [

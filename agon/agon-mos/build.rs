@@ -21,7 +21,7 @@ fn main() {
     assert_eq!(arch, "ez80", "agon-mos: only the ez80-agon-mos target is supported");
 
     let mut objs = Vec::new();
-    for name in ["mos", "libcalls", "float"] {
+    for name in ["mos", "libcalls", "float", "heap"] {
         let src = manifest.join("asm").join(format!("{name}.s"));
         let obj = out.join(format!("{name}.o"));
         run(Command::new(&as_).arg("-march=ez80+full").arg("-o").arg(&obj).arg(&src));

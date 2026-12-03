@@ -96,11 +96,11 @@ fi
 echo "make-dist: runtime, examples, tools" >&2
 copy_tracked "$root/agon" agon-mos "$d"
 mkdir -p "$d/examples"
-for ex in hello smoke floats asm; do
+for ex in hello smoke floats asm heap; do
     copy_tracked "$root/agon/examples" "$ex" "$d/examples"
 done
 # The examples workspace: agon/'s profiles, with the examples as members.
-sed -e 's|^members = .*|members = ["hello", "smoke", "floats", "asm"]|' \
+sed -e 's|^members = .*|members = ["hello", "smoke", "floats", "asm", "heap"]|' \
     "$root/agon/Cargo.toml" > "$d/examples/Cargo.toml"
 # Programs use agon/'s cargo config, with agon-run found on PATH.
 mkdir -p "$d/examples/.cargo"
@@ -163,6 +163,7 @@ if [[ $run_test == 1 ]]; then
             cd "'"$t/$name"'/examples"
             expect "^0 failures" cargo run -p smoke --release
             expect "^0 failures" cargo run -p asm --release
+            expect "^0 failures" cargo run -p heap --release
         '
     echo "make-dist: test passed" >&2
 fi

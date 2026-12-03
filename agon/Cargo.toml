@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["agon-mos", "examples/hello", "examples/smoke", "examples/floats", "examples/asm"]
+members = ["agon-mos", "examples/hello", "examples/smoke", "examples/floats", "examples/asm", "examples/heap"]
 
 [profile.dev]
 opt-level = "z"

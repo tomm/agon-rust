@@ -18,4 +18,5 @@ Commit changes inside each submodule on its branch, then commit the updated subm
 pointer in the root repo. `rust/bootstrap.toml` (ignored by rust) is a symlink to
 `config/rust-bootstrap.toml`.
 
-See `agon/README.md` for building, running and the list of changes.
+See `README.md` for building the toolchain and `agon/README.md` for running programs, how
+the target works and the list of changes.

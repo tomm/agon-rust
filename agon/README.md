@@ -71,33 +71,12 @@ AgDev's allocator is simple: first fit in an address-ordered free list with a 6-
 header per block, splitting off the tail of a free block and merging neighbours on `free`.
 `realloc` keeps a block that is already big enough, otherwise allocates, copies and frees.
 
-## Building the toolchain from scratch
+## Building the toolchain
 
-`rust` and `llvm-compiler-ez80` are submodules of the root repo. Their URLs are local
-paths, which git refuses for submodules by default, so initialise them with
-`git -c protocol.file.allow=always submodule update --init` (not `--recursive`: rust's
-own submodules are fetched by bootstrap as needed).
-rustc's config is `config/rust-bootstrap.toml`; link it into place with
-`ln -s ../config/rust-bootstrap.toml rust/bootstrap.toml`.
-
-```
-# LLVM (cmake/ninja come from ../tools/venv: python3 -m venv ../tools/venv && ../tools/venv/bin/pip install cmake ninja)
-cd ../llvm-compiler-ez80
-cmake -S llvm -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_ASSERTIONS=ON \
-  -DLLVM_TARGETS_TO_BUILD=X86 -DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Z80 \
-  -DLLVM_ENABLE_PROJECTS= -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF \
-  -DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF \
-  -DLLVM_PARALLEL_LINK_JOBS=4 -DLLVM_INSTALL_UTILS=ON -DCMAKE_INSTALL_PREFIX=$PWD/install
-ninja -C build install
-
-# rustc (stage 1) + host std for build scripts
-cd ../rust && ./x build --stage 1 compiler/rustc library
-```
-
-After changing LLVM, `touch ../llvm-compiler-ez80/install/bin/llvm-config` so bootstrap
-relinks rustc. After rebuilding rustc or changing anything under `../rust/library`,
-`rm -rf target`: cargo does not notice a rebuilt rustc of the same version, and does not
-always rebuild `core` for `-Zbuild-std`.
+See `../README.md`: submodules, AgDev, LLVM, rustc, trying it out and packaging, plus what to
+rebuild after changing LLVM, rustc or `../rust/library`. In short: after a rustc rebuild,
+`rm -rf target` here (cargo does not notice a rebuilt rustc of the same version, and does
+not always rebuild `core` for `-Zbuild-std`).
 
 ## Changes made
 

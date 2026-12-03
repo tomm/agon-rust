@@ -1,0 +1,125 @@
+# Rust for the Agon Light
+
+A Rust toolchain for [Agon Light](https://agonplatform.github.io/agon-docs/) MOS programs:
+target `ez80-agon-mos` (the eZ80 in ADL mode, 24-bit `usize`), with `core`, `alloc`,
+floating point and inline assembly. rustc is built against CE-Programming's eZ80 LLVM fork;
+AgDev provides the assembler, linker, startup code and C library.
+
+| Where | What |
+| --- | --- |
+| `agon/` | runtime crate `agon-mos`, examples, test tools; its `README.md` explains how the target works and lists every change made |
+| `rust/` | submodule: rustc with the target (branch `agon`) |
+| `llvm-compiler-ez80/` | submodule: the eZ80 LLVM fork with local fixes (branch `ce-z80`) |
+| `config/rust-bootstrap.toml` | rustc's build configuration |
+| `sdk/` | `make-dist` (packages the toolchain as a tarball) and the README, `env.sh`, `agon-new` and project template that go into it |
+| `tools/` | `z80trace` (eZ80 tracer for debugging); `venv/` (Python virtualenv with cmake/ninja, created below) |
+
+To build Agon programs with a packaged toolchain instead, see `sdk/README.md` (it is the
+README inside the tarball).
+
+## Building the toolchain
+
+Needs x86-64 Linux with git, Python 3, a C/C++ compiler (gcc or clang), network access (rust's
+bootstrap downloads its stage0 compiler and crates) and about 15 GB of disk: the LLVM build
+takes about 4.5 GB, `rust/build` about 9 GB. LLVM is the slow part. All commands run from
+the repository root.
+
+### 1. Submodules
+
+```sh
+git -c protocol.file.allow=always submodule update --init
+```
+
+Not `--recursive`: rust's own submodules are fetched by its bootstrap as needed. The
+submodule URLs in `.gitmodules` are local paths on the original machine; in another clone,
+point them at wherever the `agon` and `ce-z80` branches are published
+(`git submodule set-url rust <url>`, likewise `llvm-compiler-ez80`) first.
+
+### 2. AgDev
+
+Install [AgDev](https://github.com/pcawte/AgDev) (see its instructions) in
+`~/.local/agondev`, or anywhere and set `AGONDEV` to it. Used: `bin/ez80-none-elf-as`,
+`-ld`, `-objcopy`, `-ar` (rustc runs the assembler and linker), `lib/libagon.a` and
+`config/linker.conf`.
+
+### 3. LLVM
+
+```sh
+python3 -m venv tools/venv
+tools/venv/bin/pip install cmake ninja
+
+cd llvm-compiler-ez80
+../tools/venv/bin/cmake -S llvm -B build -G Ninja \
+  -DCMAKE_MAKE_PROGRAM="$PWD/../tools/venv/bin/ninja" \
+  -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_ASSERTIONS=ON \
+  -DLLVM_TARGETS_TO_BUILD=X86 -DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Z80 \
+  -DLLVM_ENABLE_PROJECTS= -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF \
+  -DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF \
+  -DLLVM_PARALLEL_LINK_JOBS=4 -DLLVM_INSTALL_UTILS=ON -DCMAKE_INSTALL_PREFIX="$PWD/install"
+../tools/venv/bin/ninja -C build install
+cd ..
+```
+
+This installs LLVM in `llvm-compiler-ez80/install`.
+
+### 4. rustc
+
+```sh
+ln -s ../config/rust-bootstrap.toml rust/bootstrap.toml
+```
+
+`config/rust-bootstrap.toml` gives the absolute path of
+`llvm-compiler-ez80/install/bin/llvm-config` (`[target.x86_64-unknown-linux-gnu]
+llvm-config`); in a clone at another path, edit it to match. Then:
+
+```sh
+cd rust
+./x build --stage 1 compiler/rustc library
+cd ..
+```
+
+This builds the stage 1 rustc (`rust/build/host/stage1`) and the host standard library that
+cargo needs for build scripts. The target's own `core`/`alloc` are compiled by each project
+(`-Zbuild-std`).
+
+### 5. Try it
+
+To run programs you need `agon-cli-emulator` from
+[fab-agon-emulator](https://github.com/tomm/fab-agon-emulator) and its MOS firmware
+(`mos_platform.bin`). Without them, programs are still built (to a `.bin` for the Agon).
+
+```sh
+cd agon
+export AGON_EMULATOR=/path/to/agon-cli-emulator   # defaults: see tools/env.sh
+export AGON_MOS=/path/to/mos_platform.bin
+. tools/env.sh            # AgDev on PATH, RUSTC=stage1 rustc, CARGO_BIN=bootstrap cargo
+$CARGO_BIN run -p hello --release
+$CARGO_BIN run -p smoke --release   # broad test; prints "0 failures"
+tools/test-libcalls                 # runtime helper tests; prints "DONE 1372"
+```
+
+The first build compiles `core`, `alloc` and `compiler_builtins` for the target (about a
+minute). `agon/README.md` lists the examples and tools.
+
+### 6. Package it
+
+```sh
+sdk/make-dist --test
+```
+
+writes `dist/agon-rust-<date>-<commit>-x86_64-linux.tar.xz` (about 100 MB) with rustc,
+cargo, the library sources, `agon-mos`, the examples and the AgDev parts (`--no-agondev`
+leaves AgDev out), and with `--test` unpacks it and builds and runs programs with it in a
+clean environment. Only files git tracks are packaged; the tarball is named after the root
+repository's commit.
+
+## After changing things
+
+* LLVM: rebuild with `tools/venv/bin/ninja -C llvm-compiler-ez80/build install`, then
+  `touch llvm-compiler-ez80/install/bin/llvm-config` so that rust's bootstrap relinks
+  rustc, and rebuild rustc (step 4).
+* rustc or `rust/library`: rebuild rustc, then `rm -rf agon/target` (and `cargo clean` in
+  other projects): cargo does not notice a rebuilt compiler with the same version, and does
+  not always rebuild `core` for `-Zbuild-std`.
+* Commit inside each submodule on its branch (`agon`, `ce-z80`), then commit the submodule
+  pointers in this repository.

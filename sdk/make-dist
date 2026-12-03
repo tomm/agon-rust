@@ -10,9 +10,10 @@
 # (DIR defaults to dist/). Usage of the result: sdk/README.md (included as README.md).
 #
 # --no-agondev  leave AgDev out; users then need it installed (env.sh looks in $AGONDEV)
-# --test        unpack the tarball in a temporary directory and build programs for both
-#               targets with it, in a clean environment (no ~/.cargo, minimal PATH); runs
-#               them too if AGON_EMULATOR is set
+# --test        unpack the tarball in a temporary directory and build programs with it
+#               (a new project from agon-new, and the smoke, asm and heap examples) in a
+#               clean environment (no ~/.cargo, minimal PATH); runs them too if
+#               AGON_EMULATOR is set
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

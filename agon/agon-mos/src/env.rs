@@ -1,6 +1,8 @@
 //! The current directory, as in `std::env`.
 
-use crate::fs::{MAX_PATH, with_c_path};
+#[cfg(feature = "alloc")]
+use crate::path::MAX_PATH;
+use crate::path::with_c_path;
 use crate::io::{self, Error, ErrorKind, check};
 
 #[cfg(feature = "alloc")]
@@ -8,7 +10,7 @@ use alloc::string::String;
 
 unsafe extern "C" {
     fn agon_ffs_getcwd(buf: *mut u8, _unused: usize, len: usize) -> u8;
-    fn agon_mos_cd(path: *const u8) -> u8;
+    fn agon_ffs_chdir(path: *const u8) -> u8;
 }
 
 /// Writes the current directory into `buf` and returns it.
@@ -29,7 +31,7 @@ pub fn current_dir() -> io::Result<String> {
     current_dir_into(&mut buf).map(String::from)
 }
 
-/// Changes the current directory (as MOS's `cd`), which relative paths start from.
+/// Changes the current directory (FatFs `f_chdir`), which relative paths start from.
 pub fn set_current_dir<P: AsRef<str>>(path: P) -> io::Result<()> {
-    with_c_path(path.as_ref(), |p| check(unsafe { agon_mos_cd(p) }))
+    with_c_path(path.as_ref(), |p| check(unsafe { agon_ffs_chdir(p) }))
 }

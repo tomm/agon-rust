@@ -137,8 +137,9 @@ for entry in fs::read_dir("/")? {
 `io::Read`/`Write`/`Seek` are this crate's own traits (there is no `std::io`); errors are
 `io::Error`, with an `ErrorKind` and the FatFs status (`raw_os_error`). Paths are `&str`,
 absolute or relative to the current directory (`env::set_current_dir`); MOS path prefixes
-and system variables are not expanded. At most 8 files and 4 directory listings can be
-open at once. See `examples/files`.
+and system variables are not expanded. Each `File` owns its FatFs `FIL` (in a small heap
+block, so `fs` needs the heap); there is no limit on open files beyond memory. See
+`examples/files`.
 
 In the emulator, run file programs with `AGON_SDCARD_IMG=1` (needs `mkfs.fat` and `mcopy`
 from dosfstools/mtools): the SD card is then a FAT image, served by MOS's own FatFs. The

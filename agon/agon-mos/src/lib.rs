@@ -17,8 +17,10 @@
 extern crate alloc;
 
 pub mod env;
+#[cfg(feature = "alloc")]
 pub mod fs;
 pub mod io;
+mod path;
 
 use core::fmt;
 

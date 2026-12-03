@@ -87,7 +87,7 @@ agon_ffs_rw:
 	.global	_agon_ffs_ftruncate, _agon_ffs_fsync, _agon_ffs_ftell, _agon_ffs_fsize
 	.global	_agon_ffs_dopen, _agon_ffs_dclose, _agon_ffs_dread, _agon_ffs_stat
 	.global	_agon_ffs_unlink, _agon_ffs_rename, _agon_ffs_mkdir, _agon_ffs_getcwd
-	.global	_agon_ffs_flseek_p, _agon_mos_cd
+	.global	_agon_ffs_flseek_p, _agon_ffs_chdir
 _agon_ffs_fopen:		; (FIL *, const char *path, uint8_t mode)
 	ld	a, 0x80
 	jp	agon_ffs_call
@@ -139,6 +139,6 @@ _agon_ffs_getcwd:		; (char *buf, size_t len): BC = length, so pass it third
 _agon_ffs_flseek_p:		; (FIL *, uint32_t *offset)
 	ld	a, 0xA6
 	jp	agon_ffs_call
-_agon_mos_cd:			; (const char *path): mos_cd, MOS status
-	ld	a, 0x03
+_agon_ffs_chdir:		; (const char *path)
+	ld	a, 0x9C
 	jp	agon_ffs_call

@@ -124,6 +124,7 @@ impl Error {
         self.kind
     }
 
+    #[cfg(feature = "alloc")]
     pub(crate) const fn with_kind(mut self, kind: ErrorKind) -> Error {
         self.kind = kind;
         self

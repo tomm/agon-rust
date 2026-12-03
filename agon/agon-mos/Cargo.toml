@@ -7,8 +7,8 @@ links = "agon_mos_rt"
 
 [features]
 default = ["panic-handler", "global-allocator", "alloc"]
-# Parts of io/fs/env that return owned data (fs::read, Read::read_to_end, env::current_dir,
-# ...); needs a global allocator, ours or the program's.
+# The fs module (a File owns its FatFs FIL on the heap) and the parts of io/env that return
+# owned data; needs a global allocator, ours or the program's.
 alloc = []
 # Make agon_mos::Malloc (AgDev's malloc/free) the #[global_allocator], for `alloc`.
 global-allocator = []

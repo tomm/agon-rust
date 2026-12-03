@@ -12,19 +12,21 @@
 //!   replacement is not atomic.
 //! * There are no permissions to set and no symbolic links; [`Metadata::modified`] gives
 //!   FAT's local date and time ([`DateTime`]).
-//! * At most [`MAX_OPEN_FILES`] files and [`MAX_OPEN_DIRS`] [`ReadDir`]s are open at once
-//!   (more fail with MOS error 18, "too many open files"): MOS needs its FatFs objects to
-//!   stay where they were opened, so they live in fixed slots.
+//! * A [`File`] or [`ReadDir`] owns its FatFs object (`FIL`/`DIR`) in a heap block: MOS
+//!   needs it to stay at the address it was opened at, and the `File` itself may move.
+//!   So this module needs the `alloc` feature (on by default) and a global allocator.
 //! * Files are closed when dropped; errors from closing are ignored, as in std. Use
 //!   [`File::sync_all`] to see them.
 
+use core::cell::UnsafeCell;
 use core::fmt;
-use core::ptr::addr_of_mut;
 
 use crate::io::{self, Error, ErrorKind, Read, Seek, SeekFrom, Write, check};
 
-#[cfg(feature = "alloc")]
-use alloc::{rc::Rc, string::String, vec::Vec};
+use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
+
+pub use crate::path::MAX_PATH;
+use crate::path::with_c_path;
 
 // FatFs objects as MOS 3 lays them out (FF_FS_TINY = 1, so FIL has no sector buffer):
 // FIL is 36 bytes and DIR 45; a few spare bytes in case a MOS version adds fields.
@@ -36,43 +38,6 @@ struct Fil([u8; FIL_SIZE]);
 
 #[repr(C)]
 struct Dir([u8; DIR_SIZE]);
-
-/// How many [`File`]s can be open at once.
-pub const MAX_OPEN_FILES: usize = 8;
-/// How many [`ReadDir`]s can be open at once.
-pub const MAX_OPEN_DIRS: usize = 4;
-
-// An open FIL/DIR must not move: the emulator's host filesystem (and possibly MOS) knows
-// open files by their address. So they live here, not in the File/ReadDir.
-static mut FILS: [Fil; MAX_OPEN_FILES] = [const { Fil([0; FIL_SIZE]) }; MAX_OPEN_FILES];
-static mut FILS_USED: u8 = 0;
-static mut DIRS: [Dir; MAX_OPEN_DIRS] = [const { Dir([0; DIR_SIZE]) }; MAX_OPEN_DIRS];
-static mut DIRS_USED: u8 = 0;
-
-const FR_TOO_MANY_OPEN_FILES: u8 = 18;
-
-/// Claims a free slot in the `n`-slot bitmap `used`.
-unsafe fn take_slot(used: *mut u8, n: usize) -> io::Result<u8> {
-    for i in 0..n as u8 {
-        if unsafe { *used } & (1 << i) == 0 {
-            unsafe { *used |= 1 << i };
-            return Ok(i);
-        }
-    }
-    Err(Error::from_raw_os_error(FR_TOO_MANY_OPEN_FILES))
-}
-
-unsafe fn free_slot(used: *mut u8, i: u8) {
-    unsafe { *used &= !(1 << i) };
-}
-
-fn fil_ptr(slot: u8) -> *mut Fil {
-    unsafe { addr_of_mut!(FILS[slot as usize]) }
-}
-
-fn dir_ptr(slot: u8) -> *mut Dir {
-    unsafe { addr_of_mut!(DIRS[slot as usize]) }
-}
 
 /// FatFs's FILINFO with long file names (FF_USE_LFN, FF_LFN_BUF = 255, FF_SFN_BUF = 12).
 #[repr(C)]
@@ -137,28 +102,11 @@ pub mod attributes {
     pub const ARCHIVE: u8 = 0x20;
 }
 
-/// Longest path, in bytes.
-pub const MAX_PATH: usize = 255;
-
-/// Calls `f` with `path` as a NUL-terminated string.
-pub(crate) fn with_c_path<T>(path: &str, f: impl FnOnce(*const u8) -> io::Result<T>) -> io::Result<T> {
-    let bytes = path.as_bytes();
-    if bytes.len() > MAX_PATH {
-        return Err(Error::new(ErrorKind::InvalidInput, "path too long"));
-    }
-    if bytes.contains(&0) {
-        return Err(Error::new(ErrorKind::InvalidInput, "path contains a NUL byte"));
-    }
-    let mut buf = [0u8; MAX_PATH + 1];
-    buf[..bytes.len()].copy_from_slice(bytes);
-    f(buf.as_ptr())
-}
-
 /// An open file. Closed when dropped.
 ///
 /// Implements [`Read`], [`Write`] and [`Seek`], as does `&File`.
 pub struct File {
-    slot: u8,
+    fil: Box<UnsafeCell<Fil>>,
 }
 
 impl File {
@@ -183,7 +131,7 @@ impl File {
     }
 
     fn fil(&self) -> *mut Fil {
-        fil_ptr(self.slot)
+        self.fil.get()
     }
 
     fn tell(&self) -> io::Result<u32> {
@@ -243,10 +191,7 @@ impl File {
 
 impl Drop for File {
     fn drop(&mut self) {
-        unsafe {
-            agon_ffs_fclose(self.fil());
-            free_slot(addr_of_mut!(FILS_USED), self.slot);
-        }
+        unsafe { agon_ffs_fclose(self.fil()) };
     }
 }
 
@@ -397,15 +342,11 @@ impl OpenOptions {
         } else {
             0 // FA_OPEN_EXISTING
         };
-        let slot = unsafe { take_slot(addr_of_mut!(FILS_USED), MAX_OPEN_FILES)? };
-        let fil = fil_ptr(slot);
-        unsafe { fil.write(Fil([0; FIL_SIZE])) };
-        if let Err(e) = with_c_path(path.as_ref(), |p| check(unsafe { agon_ffs_fopen(fil, p, mode) })) {
-            unsafe { free_slot(addr_of_mut!(FILS_USED), slot) };
-            return Err(e);
-        }
-        // Closes the file (and frees the slot) on the errors below.
-        let file = File { slot };
+        // Opened in place: the FIL must not move once open.
+        let fil = Box::new(UnsafeCell::new(Fil([0; FIL_SIZE])));
+        with_c_path(path.as_ref(), |p| check(unsafe { agon_ffs_fopen(fil.get(), p, mode) }))?;
+        // Closes the file on the errors below.
+        let file = File { fil };
         if self.truncate && !self.create && !self.create_new {
             check(unsafe { agon_ffs_ftruncate(file.fil()) })?;
         }
@@ -580,26 +521,20 @@ pub fn exists<P: AsRef<str>>(path: P) -> io::Result<bool> {
 /// Iterates over a directory's entries (not including `.` and `..`). Each item is an
 /// `io::Result<DirEntry>`.
 pub struct ReadDir {
-    slot: u8,
+    dir: Box<UnsafeCell<Dir>>,
     done: bool,
-    #[cfg(feature = "alloc")]
     path: Rc<str>,
 }
 
 /// Opens a directory to iterate over its entries.
 pub fn read_dir<P: AsRef<str>>(path: P) -> io::Result<ReadDir> {
     let path = path.as_ref();
-    let slot = unsafe { take_slot(addr_of_mut!(DIRS_USED), MAX_OPEN_DIRS)? };
-    let dir = dir_ptr(slot);
-    unsafe { dir.write(Dir([0; DIR_SIZE])) };
-    if let Err(e) = with_c_path(path, |p| check(unsafe { agon_ffs_dopen(dir, p) })) {
-        unsafe { free_slot(addr_of_mut!(DIRS_USED), slot) };
-        return Err(e);
-    }
+    // Opened in place: the DIR must not move once open.
+    let dir = Box::new(UnsafeCell::new(Dir([0; DIR_SIZE])));
+    with_c_path(path, |p| check(unsafe { agon_ffs_dopen(dir.get(), p) }))?;
     Ok(ReadDir {
-        slot,
+        dir,
         done: false,
-        #[cfg(feature = "alloc")]
         path: Rc::from(path),
     })
 }
@@ -612,7 +547,7 @@ impl Iterator for ReadDir {
             return None;
         }
         let mut info = FilInfo::new();
-        if let Err(e) = check(unsafe { agon_ffs_dread(dir_ptr(self.slot), &mut info) }) {
+        if let Err(e) = check(unsafe { agon_ffs_dread(self.dir.get(), &mut info) }) {
             self.done = true;
             return Some(Err(e));
         }
@@ -622,7 +557,6 @@ impl Iterator for ReadDir {
         }
         Some(Ok(DirEntry {
             info,
-            #[cfg(feature = "alloc")]
             dir: self.path.clone(),
         }))
     }
@@ -630,10 +564,7 @@ impl Iterator for ReadDir {
 
 impl Drop for ReadDir {
     fn drop(&mut self) {
-        unsafe {
-            agon_ffs_dclose(dir_ptr(self.slot));
-            free_slot(addr_of_mut!(DIRS_USED), self.slot);
-        }
+        unsafe { agon_ffs_dclose(self.dir.get()) };
     }
 }
 
@@ -647,7 +578,6 @@ impl fmt::Debug for ReadDir {
 #[derive(Clone)]
 pub struct DirEntry {
     info: FilInfo,
-    #[cfg(feature = "alloc")]
     dir: Rc<str>,
 }
 
@@ -686,7 +616,6 @@ impl DirEntry {
     }
 
     /// The directory's path joined with the file name.
-    #[cfg(feature = "alloc")]
     pub fn path(&self) -> String {
         join(&self.dir, self.file_name())
     }
@@ -698,7 +627,6 @@ impl fmt::Debug for DirEntry {
     }
 }
 
-#[cfg(feature = "alloc")]
 fn join(dir: &str, name: &str) -> String {
     let mut path = String::with_capacity(dir.len() + 1 + name.len());
     path.push_str(dir);
@@ -769,7 +697,6 @@ pub fn remove_dir<P: AsRef<str>>(path: P) -> io::Result<()> {
 }
 
 /// Removes a directory and everything in it.
-#[cfg(feature = "alloc")]
 pub fn remove_dir_all<P: AsRef<str>>(path: P) -> io::Result<()> {
     let path = path.as_ref();
     // Collect the entries first: FatFs directory reads do not survive removals.
@@ -820,7 +747,6 @@ pub fn copy<P: AsRef<str>, Q: AsRef<str>>(from: P, to: Q) -> io::Result<u64> {
 }
 
 /// Reads a whole file.
-#[cfg(feature = "alloc")]
 pub fn read<P: AsRef<str>>(path: P) -> io::Result<Vec<u8>> {
     let mut file = File::open(path)?;
     let mut data = Vec::new();
@@ -831,7 +757,6 @@ pub fn read<P: AsRef<str>>(path: P) -> io::Result<Vec<u8>> {
 }
 
 /// Reads a whole file as UTF-8 text.
-#[cfg(feature = "alloc")]
 pub fn read_to_string<P: AsRef<str>>(path: P) -> io::Result<String> {
     String::from_utf8(read(path)?)
         .map_err(|_| Error::new(ErrorKind::InvalidData, "stream did not contain valid UTF-8"))

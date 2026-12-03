@@ -82,11 +82,13 @@ header per block, splitting off the tail of a free block and merging neighbours 
 `remove_dir(_all)`, `rename`, `copy`, `exists`, `read`/`read_to_string`/`write`,
 `env::current_dir`/`set_current_dir`. `io::Error` carries the FatFs `FRESULT`
 (`raw_os_error`) and an `ErrorKind`. Paths are `&str`s, absolute or relative to the current
-directory, passed to FatFs unchanged. The parts that return owned data need the `alloc`
-feature (default).
+directory, passed to FatFs unchanged. Only `ffs_*` calls are used (not MOS's own
+handle-based file API).
 
-MOS needs an open `FIL`/`DIR` to stay where it was opened, so they live in fixed slots
-(`MAX_OPEN_FILES` = 8, `MAX_OPEN_DIRS` = 4) rather than in the `File`/`ReadDir`.
+A `File`/`ReadDir` owns its `FIL`/`DIR`, in a heap block: an open one must stay at the
+address it was opened at (the emulator's host filesystem knows open files by it), while
+the `File` itself may move. So `fs` needs the `alloc` feature (default); `io` and `env`
+work without it, apart from the functions returning owned data.
 
 `examples/files` tests all of it. Run it with `AGON_SDCARD_IMG=1` (needs `mkfs.fat` and
 `mcopy`): `agon-run` then gives the emulator a FAT SD card image, so MOS's own FatFs

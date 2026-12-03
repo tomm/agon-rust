@@ -124,6 +124,27 @@ fn run() -> io::Result<()> {
     check("copy contents", fs::read("rusttest/a/copy.bin")? == big);
     drop(big);
 
+    // Many files open at once, moved around while open (each owns its FIL)
+    {
+        let mut files: Vec<File> = Vec::new();
+        for i in 0..20 {
+            let mut f = File::create(alloc::format!("rusttest/many{}.txt", i))?;
+            write!(f, "file {}", i)?;
+            files.push(f);
+        }
+        files.reverse();
+        for (i, f) in files.iter_mut().enumerate() {
+            write!(f, " moved {}", i)?;
+        }
+    }
+    let mut many = true;
+    for i in 0..20 {
+        let path = alloc::format!("rusttest/many{}.txt", i);
+        many &= fs::read_to_string(&path)? == alloc::format!("file {} moved {}", i, 19 - i);
+        fs::remove_file(&path)?;
+    }
+    check("20 open files, moved", many);
+
     // Rename: plain, over an existing file, a directory
     fs::rename("rusttest/num.txt", "rusttest/numbers.txt")?;
     check("rename", !fs::exists("rusttest/num.txt")? && fs::exists("rusttest/numbers.txt")?);

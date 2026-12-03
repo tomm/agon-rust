@@ -78,8 +78,9 @@ macro_rules! println {
 }
 
 /// The heap: AgDev's `malloc`/`realloc`/`free` from `libagon.a`, so Rust and C code share
-/// one allocator. The heap starts after `.bss` and grows towards the stack; it stops 4 KiB
-/// short of the stack pointer (`asm/heap.s`), and allocations beyond that fail.
+/// one allocator. The heap starts after `.bss` and grows towards the stack; it stops
+/// [`stack_reserve`] bytes (4 KiB unless changed) short of the stack pointer
+/// (`asm/heap.s`), and allocations beyond that fail.
 ///
 /// With the `global-allocator` feature (on by default) this is the `#[global_allocator]`,
 /// which makes `alloc` (`Box`, `Vec`, `String`, `format!`, ...) usable.
@@ -89,6 +90,26 @@ unsafe extern "C" {
     fn malloc(size: usize) -> *mut u8;
     fn realloc(ptr: *mut u8, size: usize) -> *mut u8;
     fn free(ptr: *mut u8);
+}
+
+unsafe extern "C" {
+    /// Read by `sbrk` in `asm/heap.s`.
+    static mut agon_stack_reserve: usize;
+}
+
+/// Bytes the heap leaves free below the stack pointer: it does not grow past
+/// `SP - stack_reserve()`, measured when it grows. 4096 unless changed with
+/// [`set_stack_reserve`].
+pub fn stack_reserve() -> usize {
+    unsafe { core::ptr::addr_of!(agon_stack_reserve).read() }
+}
+
+/// Sets how many bytes the heap leaves free below the stack pointer (see
+/// [`stack_reserve`]). Raise it at the start of `main`, before allocating, for programs
+/// that need more stack than that below where `main` runs; it does not take back memory
+/// the heap already has. Nothing detects the stack outgrowing the reserve.
+pub fn set_stack_reserve(bytes: usize) {
+    unsafe { core::ptr::addr_of_mut!(agon_stack_reserve).write(bytes) }
 }
 
 /// Bytes before an over-aligned block holding the pointer `malloc` returned.

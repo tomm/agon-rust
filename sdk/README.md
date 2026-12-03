@@ -104,7 +104,11 @@ let s: String = format!("{} items, sum {}", v.len(), v.iter().sum::<u32>());
 ```
 
 The heap is the RAM between the program's data and the stack (about 448 KiB minus the
-program), less 4 KiB kept free below the stack pointer. When it runs out, `try_reserve`
+program), less a reserve kept free below the stack pointer: 4 KiB by default. A program
+that needs more stack calls `agon_mos::set_stack_reserve(bytes)` at the start of `main`,
+before allocating (the heap never gives back memory it already took). The top of RAM, where
+the stack starts, is `RAM_START + RAM_SIZE` in `.cargo/config.toml`; lower `RAM_SIZE` to
+keep memory above the program's stack for other uses. When it runs out, `try_reserve`
 returns an error and other allocations panic ("memory allocation of N bytes failed").
 To use your own allocator, depend on `agon-mos` with `default-features = false,
 features = ["panic-handler"]`.

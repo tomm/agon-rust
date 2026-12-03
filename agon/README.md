@@ -61,8 +61,10 @@ blocks. Programs that do not use `alloc` are unchanged (the allocator is not lin
 The heap runs from the end of `.bss` up towards the stack (AgDev's `linker.conf` puts both
 `___heaptop` and the initial SP at `0x0B0000`). libagon's `sbrk` only checks against
 `___heaptop`, so the heap could grow over the live stack; `agon-mos/asm/heap.s` replaces it
-with one that also keeps 4 KiB below the current SP free. An allocation that does not fit
-then fails: `try_reserve` returns an error, and an infallible allocation panics with
+with one that also keeps a reserve below the current SP free: 4 KiB, or what
+`agon_mos::set_stack_reserve` sets (it is read whenever the heap grows). The top of RAM
+(`___heaptop` and the initial SP) is `RAM_START + RAM_SIZE`, set in `.cargo/config.toml`.
+An allocation that does not fit then fails: `try_reserve` returns an error, and an infallible allocation panics with
 "memory allocation of N bytes failed".
 
 AgDev's allocator is simple: first fit in an address-ordered free list with a 6-byte

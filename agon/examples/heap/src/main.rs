@@ -186,7 +186,11 @@ pub extern "C" fn main() -> isize {
     check("reuse freed", (big_ptr as usize..big_ptr as usize + 200_000).contains(&again_at));
     drop(again);
 
-    // Running out: try_reserve fails cleanly instead of overrunning the stack.
+    // Running out: try_reserve fails cleanly instead of overrunning the stack. With a
+    // bigger reserve below the stack (the heap has not grown that far yet).
+    check("stack reserve default", agon_mos::stack_reserve() == 4096);
+    const RESERVE: usize = 32 * 1024;
+    agon_mos::set_stack_reserve(RESERVE);
     let mut huge: Vec<u8> = Vec::new();
     check("try_reserve too big", huge.try_reserve(bb(1_000_000)).is_err());
     let mut chunks = Vec::new();
@@ -203,10 +207,18 @@ pub extern "C" fn main() -> isize {
     let sp = &total as *const usize as usize;
     let top = chunks.iter().map(|c| c.as_ptr() as usize + c.len()).max().unwrap_or(0);
     println!("heap full after {} KiB; highest block end {:x}, SP {:x}", total / 1024, top, sp);
-    // Stops within one chunk of SP - 4 KiB, and never closer.
-    check("heap full", top + 4096 <= sp && sp - top < 4096 + 16 * 1024 + 64 && total > 200 * 1024);
+    // Stops within one chunk of SP - RESERVE, and never closer. (sbrk sees SP a few call
+    // frames below this one, hence the extra 1 KiB.)
+    check("heap full", top + RESERVE <= sp && sp - top < RESERVE + 16 * 1024 + 1024 && total > 150 * 1024);
     check("heap intact", chunks.iter().all(|c| sampled(c, 0x5A)));
     drop(chunks);
+    agon_mos::set_stack_reserve(4096);
+    let mut more: Vec<u8> = Vec::new();
+    check("smaller reserve: grows", more.try_reserve_exact(bb(RESERVE - 8 * 1024)).is_ok() && {
+        more.resize(RESERVE - 8 * 1024, 1);
+        more.as_ptr() as usize + more.len() + 4096 <= sp
+    });
+    drop(more);
     // The freed chunks merge again into blocks bigger than one chunk.
     check("heap reusable", sampled(&vec![7u8; bb(total - 32 * 1024)], 7));
 

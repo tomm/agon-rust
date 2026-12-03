@@ -21,6 +21,9 @@ pub mod env;
 pub mod fs;
 pub mod io;
 mod path;
+mod sysvars;
+
+pub use sysvars::{SysVars, sysvars, sysvars_ptr};
 
 use core::fmt;
 

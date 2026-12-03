@@ -142,3 +142,16 @@ _agon_ffs_flseek_p:		; (FIL *, uint32_t *offset)
 _agon_ffs_chdir:		; (const char *path)
 	ld	a, 0x9C
 	jp	agon_ffs_call
+
+	; ---- mos_sysvars ------------------------------------------------------
+	; SysVars *agon_mos_sysvars(void): MOS returns the pointer in IXU.
+	.section .text.agon_mos_sysvars,"ax",@progbits
+	.global	_agon_mos_sysvars
+_agon_mos_sysvars:
+	push	ix
+	ld	a, 0x08
+	rst.lil	0x08
+	push	ix
+	pop	hl
+	pop	ix
+	ret

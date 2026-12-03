@@ -86,7 +86,8 @@ pub extern "C" fn main() -> isize {
 ```
 
 `agon_mos` provides `print!`/`println!` (VDU output), `putchar`, `write`, `getkey`,
-`exit`, a panic handler, a heap and file access. For anything else, call MOS with inline assembly
+`exit`, `sysvars()` (MOS system variables: timer, keyboard, screen, mouse), a panic
+handler, a heap and file access. For anything else, call MOS with inline assembly
 (below).
 
 ### Heap

@@ -97,8 +97,7 @@ fn split_pair(s: &str) -> (&str, &str) {
 }
 
 #[inline(never)]
-/// Calls into AgDev's C library: C `int` is 24 bits in ADL mode, `long` 32.
-#[cfg(target_arch = "ez80")]
+/// Calls into AgDev's C library: C `int` is 24 bits, `long` 32.
 fn c_ffi() {
     use core::ffi::{c_char, c_int, c_long};
 
@@ -130,8 +129,7 @@ fn fib(n: u32) -> u32 {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn main() -> isize {
-    let mode = if cfg!(target_arch = "ez80") { "ADL" } else { "Z80" };
-    println!("Rust smoke test on Agon ({} mode)", mode);
+    println!("Rust smoke test on Agon");
 
     // 16-bit arithmetic
     let a: u16 = bb(40000);
@@ -209,7 +207,6 @@ pub extern "C" fn main() -> isize {
     check("u128 mul", big == 55340232221128654845);
     fmt_eq!("fmt u128", "55340232221128654845", "{}", big);
 
-    #[cfg(target_arch = "ez80")]
     c_ffi();
 
     let fails = unsafe { FAILS };

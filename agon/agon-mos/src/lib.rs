@@ -1,5 +1,5 @@
-//! Minimal runtime support for Rust programs on the Agon Light under MOS, either in eZ80
-//! Z80 mode (target `z80-agon-mos`, 16-bit) or ADL mode (target `ez80-agon-mos`, 24-bit).
+//! Minimal runtime support for Rust programs on the Agon Light under MOS, running in eZ80
+//! ADL mode (target `ez80-agon-mos`, 24-bit addresses).
 //!
 //! The program provides its entry point as
 //!
@@ -8,10 +8,8 @@
 //! pub extern "C" fn main() -> isize { 0 }
 //! ```
 //!
-//! (`isize` is the width of C `int` on both targets.) In Z80 mode our startup code
-//! (`asm/crt0.s`) calls it after setting up a stack at the top of the program's 64 KiB
-//! segment and clearing `.bss`; in ADL mode AgDev's startup code does. The return value is
-//! the MOS error code.
+//! (`isize` is the width of C `int`, 24 bits.) AgDev's startup code calls it; the return
+//! value is the MOS error code.
 
 #![no_std]
 

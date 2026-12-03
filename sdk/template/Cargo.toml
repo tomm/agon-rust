@@ -6,7 +6,7 @@ edition = "2024"
 [dependencies]
 agon-mos = { path = "@AGON_MOS@" }
 
-# Small code matters most (Z80-mode programs share one 64 KiB segment with their stack).
+# Small code: core::fmt and compiler_builtins are large without LTO.
 [profile.dev]
 opt-level = "z"
 panic = "abort"

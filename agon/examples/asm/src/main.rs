@@ -1,4 +1,4 @@
-//! Inline assembly (`asm!`) on the Agon, in both Z80 and ADL mode. Every check prints
+//! Inline assembly (`asm!`) on the Agon (eZ80 ADL mode). Every check prints
 //! `ok` or `FAIL`.
 
 #![no_std]
@@ -21,12 +21,7 @@ fn check(name: &str, ok: bool) {
 
 /// Prints a character with the MOS `putchar` call (RST 10h), A = the character.
 fn putc(c: u8) {
-    unsafe {
-        #[cfg(target_arch = "z80")]
-        asm!("rst.lis 0x10", in("a") c);
-        #[cfg(target_arch = "ez80")]
-        asm!("rst.lil 0x10", in("a") c);
-    }
+    unsafe { asm!("rst.lil 0x10", in("a") c) };
 }
 
 extern "C" fn add_one(x: usize) -> usize {
@@ -35,14 +30,9 @@ extern "C" fn add_one(x: usize) -> usize {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn main() -> isize {
-    let mode = if cfg!(target_arch = "ez80") {
-        "ADL"
-    } else {
-        "Z80"
-    };
-    println!("Rust asm! test on Agon ({} mode)", mode);
+    println!("Rust asm! test on Agon");
 
-    // Explicit registers; `usize` fills a whole register pair (24 bits in ADL mode).
+    // Explicit registers; `usize` fills a whole register pair (24 bits).
     let mut x = bb(usize::MAX / 3);
     unsafe { asm!("add hl, de", inout("hl") x, in("de") bb(5usize)) };
     check("add hl, de (usize)", x == usize::MAX / 3 + 5);

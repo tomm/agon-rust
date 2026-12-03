@@ -1,6 +1,5 @@
-"""Test cases for the floating-point runtime helpers (agon-mos/asm/float_*.s), shared by
-gen-libcall-tests.py (Z80 mode) and gen-libcall-tests-adl.py (ADL mode), which map
-them onto each mode's registers.
+"""Test cases for the floating-point runtime helpers (agon-mos/asm/float.s), used by
+gen-libcall-tests.py, which maps them onto the registers the backend uses.
 
 cases(rng) returns (helper, [operand bits], result bits or None, flags or None), where
 operands and results are f32/i32 (32 bits) or f64/i64 (64 bits) values as unsigned

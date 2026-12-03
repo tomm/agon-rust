@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cargo runner for z80-agon-mos: turn the linked ELF into a MOS executable (.bin next to the
+# Cargo runner for ez80-agon-mos: turn the linked ELF into a MOS executable (.bin next to the
 # ELF) and run it in the headless Agon CLI emulator, printing what the program writes.
 #
 #   agon-run path/to/prog.elf

@@ -1,15 +1,13 @@
 # Rust for the Agon Light — toolchain
 
-A `no_std` Rust toolchain for Agon MOS programs, for x86-64 Linux. Two targets:
+A `no_std` Rust toolchain for Agon MOS programs, for x86-64 Linux. The target is
+`ez80-agon-mos`: the eZ80 in ADL mode, with 24-bit `usize` and pointers and a flat address
+space (programs load at `0x040000` and have up to 448 KiB). Programs use AgDev's startup
+code and `libagon.a` (its C library can be called too).
 
-| Target | eZ80 mode | `usize` / pointers | Memory | Notes |
-| --- | --- | --- | --- | --- |
-| `z80-agon-mos` | Z80 (MBASE-relative) | 16 bits | one 64 KiB segment for code, data and stack | the more mature target |
-| `ez80-agon-mos` | ADL | 24 bits | up to 448 KiB, flat | uses AgDev's startup code and `libagon.a`; float formatting fits |
-
-Both have `core` (no `std`, no heap), `core::fmt` printing, integers of every width up to
-`u128`, `f32`/`f64` (IEEE soft-float), panics (print the message and exit to MOS) and
-inline assembly (`asm!`).
+You get `core` (no `std`, no heap), `core::fmt` printing, integers of every width up to
+`u128`, `f32`/`f64` (IEEE soft-float, including formatting and parsing), panics (print the
+message and exit to MOS) and inline assembly (`asm!`).
 
 ## Contents
 
@@ -17,7 +15,7 @@ inline assembly (`asm!`).
 | --- | --- |
 | `env.sh` | source this: puts the toolchain on `PATH` and sets `RUSTC`, `AGONDEV`, `RUSTC_BOOTSTRAP` |
 | `toolchain/` | `rustc` (built against CE-Programming's eZ80 LLVM fork), `cargo`, host `std` for build scripts, the `core`/`compiler_builtins` sources that `-Zbuild-std` compiles |
-| `agondev/` | the parts of [AgDev](https://github.com/pcawte/AgDev) used: GNU binutils for `ez80-none-elf` (assembler, linker, `objcopy`, …), `libagon.a` and `linker.conf` (ADL startup code, C library). Missing if the tarball was made with `--no-agondev`: then install AgDev and set `AGONDEV` |
+| `agondev/` | the parts of [AgDev](https://github.com/pcawte/AgDev) used: GNU binutils for `ez80-none-elf` (assembler, linker, `objcopy`, …), `libagon.a` and `linker.conf` (startup code, C library). Missing if the tarball was made with `--no-agondev`: then install AgDev and set `AGONDEV` |
 | `agon-mos/` | runtime crate every program depends on: startup/exit, MOS calls, `print!`/`println!`, panic handler, the runtime helpers the compiler calls |
 | `bin/agon-new` | creates a new project |
 | `bin/agon-run` | cargo runner: turns the linked ELF into a MOS `.bin`, and runs it in the emulator if `AGON_EMULATOR` is set |
@@ -38,10 +36,10 @@ The toolchain can live anywhere; `env.sh` finds it relative to itself.
 
 ```sh
 $ . /path/to/agon-rust/env.sh
-$ agon-new mygame            # Z80 mode; `agon-new --adl mygame` for ADL mode
+$ agon-new mygame
 $ cd mygame
 $ cargo build --release
-$ ls target/z80-agon-mos/release/mygame.elf
+$ ls target/ez80-agon-mos/release/mygame.elf
 ```
 
 `cargo run --release` also writes `mygame.bin` next to the ELF (and runs it, if an
@@ -54,7 +52,7 @@ Try the examples:
 ```sh
 $ cd /path/to/agon-rust/examples
 $ cargo run -p hello --release
-$ cargo run -p smoke --release --target ez80-agon-mos
+$ cargo run -p smoke --release
 ```
 
 ### Running in the emulator
@@ -63,7 +61,7 @@ $ cargo run -p smoke --release --target ez80-agon-mos
 $ export AGON_EMULATOR=/path/to/agon-cli-emulator
 $ export AGON_MOS=/path/to/mos_platform.bin     # if not in the emulator's default place
 $ cargo run --release
-agon-run: target/z80-agon-mos/release/mygame.bin (8845 bytes)
+agon-run: target/ez80-agon-mos/release/mygame.bin (4224 bytes)
 Hello from Rust on the Agon!
 ```
 
@@ -94,30 +92,18 @@ no feature attribute needed):
 use core::arch::asm;
 
 fn putc(c: u8) {
-    // Z80 mode: rst.lis 0x10; ADL mode: rst.lil 0x10
-    unsafe { asm!("rst.lis 0x10", in("a") c) };
+    // MOS putchar: RST 10h with the character in A
+    unsafe { asm!("rst.lil 0x10", in("a") c) };
 }
 ```
 
 Register classes for `asm!`: `reg` (`a b c d e h l`, 8-bit), `reg_pair` (`bc de hl`:
-`u16`, or `usize`/pointers), `reg_index` (`iy`); `ix` is the frame pointer. Flags are
-clobbered unless `options(preserves_flags)`. In ADL mode `hl` is the full 24-bit
-register. See `examples/asm`.
+`u16`, or `usize`/pointers, the full 24-bit register), `reg_index` (`iy`); `ix` is the
+frame pointer. Flags are clobbered unless `options(preserves_flags)`. See `examples/asm`.
 
-C functions (e.g. AgDev's C library in ADL mode) can be called with `extern "C"`;
-`core::ffi::c_int` is 16 bits in Z80 mode and 24 bits (`isize`) in ADL mode.
-
-### Choosing the target
-
-The project's `.cargo/config.toml` sets the default target (`[build] target`); override
-with `--target ez80-agon-mos` or `--target z80-agon-mos`. Output goes to
-`target/<target>/<profile>/`.
-
-* **Z80 mode** (`z80-agon-mos`): code, data, `.bss` and the stack share 64 KiB; the link
-  fails if less than 2 KiB is left for the stack. Keep `opt-level = "z"` and `lto = true`
-  (set in new projects). Formatting floats (`{}` of an `f32`/`f64`) does not fit.
-* **ADL mode** (`ez80-agon-mos`): 24-bit `usize`, much more room, but newer and less
-  exercised.
+C functions (e.g. AgDev's C library) can be called with `extern "C"`;
+`core::ffi::c_int` is 24 bits (an alias of `isize`), `c_long` 32. Output goes to
+`target/ez80-agon-mos/<profile>/`.
 
 ### Profiles
 
@@ -128,7 +114,7 @@ assertions and overflow checks, which make programs much bigger.
 ## Things to know
 
 * The toolchain is a nightly-style compiler; `env.sh` sets `RUSTC_BOOTSTRAP=1` so that
-  `-Zbuild-std` and the unstable features above work. It also puts this `cargo` first on
+  `-Zbuild-std` works. It also puts this `cargo` first on
   `PATH`; in another shell your normal Rust toolchain is unaffected.
 * `core` and `compiler_builtins` are compiled from source for each project on its first
   build (`-Zbuild-std`, configured in `.cargo/config.toml`); that takes a minute. The

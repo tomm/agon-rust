@@ -111,9 +111,7 @@ sed -e 's|runner = "tools/agon-run"|runner = "agon-run"|' \
 grep -q 'runner = "agon-run"' "$d/examples/.cargo/config.toml" || die "cargo config: runner not rewritten"
 cp -r "$sdk/template" "$d/template"
 mkdir -p "$d/template/.cargo"
-sed -e 's|^target = "z80-agon-mos"|target = "@TARGET@"|' \
-    "$d/examples/.cargo/config.toml" > "$d/template/.cargo/config.toml"
-grep -q '@TARGET@' "$d/template/.cargo/config.toml" || die "cargo config: default target not found"
+cp "$d/examples/.cargo/config.toml" "$d/template/.cargo/config.toml"
 mkdir -p "$d/bin"
 cp "$root/agon/tools/agon-run" "$sdk/bin/agon-new" "$d/bin/"
 cp "$sdk/env.sh" "$sdk/README.md" "$d/"
@@ -159,15 +157,12 @@ if [[ $run_test == 1 ]]; then
                 fi
             }
             cd "$HOME"
-            agon-new hello-z80
-            (cd hello-z80 && expect "Hello from Rust" cargo run --release)
-            agon-new --adl hello-adl
-            (cd hello-adl && expect "Hello from Rust" cargo run --release)
-            test -s hello-z80/target/z80-agon-mos/release/hello-z80.bin
-            test -s hello-adl/target/ez80-agon-mos/release/hello-adl.bin
+            agon-new hello-agon
+            (cd hello-agon && expect "Hello from Rust" cargo run --release)
+            test -s hello-agon/target/ez80-agon-mos/release/hello-agon.bin
             cd "'"$t/$name"'/examples"
             expect "^0 failures" cargo run -p smoke --release
-            expect "^0 failures" cargo run -p asm --release --target ez80-agon-mos
+            expect "^0 failures" cargo run -p asm --release
         '
     echo "make-dist: test passed" >&2
 fi

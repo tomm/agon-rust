@@ -12,7 +12,7 @@ if [ -d "$AGON_SDK/agondev/bin" ]; then
 else
     export AGONDEV="${AGONDEV:-$HOME/.local/agondev}"
     [ -x "$AGONDEV/bin/ez80-none-elf-as" ] ||
-        echo "agon-rust: no AgDev found; install it and set AGONDEV (see README.md)" >&2
+        echo "agon-rust: no AgDev found (programs need its binutils, libagon.a and linker.conf); install it and set AGONDEV (see README.md)" >&2
 fi
 
 export PATH="$AGON_SDK/bin:$AGON_SDK/toolchain/bin:$AGONDEV/bin:$PATH"

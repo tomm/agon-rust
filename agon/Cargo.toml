@@ -6,8 +6,8 @@ members = ["agon-mos", "examples/hello", "examples/smoke", "examples/floats", "e
 opt-level = "z"
 panic = "abort"
 debug = false
-# Programs share one 64 KiB segment with their stack: without LTO, core::fmt
-# and compiler_builtins alone can fill most of it.
+# Small code: without LTO, core::fmt and compiler_builtins make even small
+# programs large.
 lto = true
 
 [profile.release]

@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
-# Create a new Agon Rust program:  agon-new [--adl] <name-or-path>
-#
-# --adl: build for ez80-agon-mos (ADL mode, 24-bit usize) by default instead of
-# z80-agon-mos (Z80 mode). Either can still be chosen with --target.
+# Create a new Agon Rust program (target ez80-agon-mos):  agon-new <name-or-path>
 set -euo pipefail
 sdk="$(cd "$(dirname "$0")/.." && pwd)"
-target=z80-agon-mos
-if [[ "${1:-}" == "--adl" ]]; then target=ez80-agon-mos; shift; fi
 if [[ $# -ne 1 || "$1" == -* ]]; then
-    echo "usage: agon-new [--adl] <name-or-path>" >&2
+    echo "usage: agon-new <name-or-path>" >&2
     exit 2
 fi
 dir="$1"
@@ -24,5 +19,4 @@ fi
 mkdir -p "$dir"
 cp -r "$sdk/template/." "$dir/"
 sed -i -e "s|@NAME@|$(basename "$dir")|" -e "s|@AGON_MOS@|$sdk/agon-mos|" "$dir/Cargo.toml"
-sed -i -e "s|@TARGET@|$target|" "$dir/.cargo/config.toml"
-echo "Created $dir ($target). Build with: cd $dir && cargo build --release"
+echo "Created $dir. Build with: cd $dir && cargo build --release"

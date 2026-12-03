@@ -1,11 +1,10 @@
-//! Floating-point arithmetic, conversions, comparisons and (ADL only) formatting and
+//! Floating-point arithmetic, conversions, comparisons, libm functions, formatting and
 //! parsing, all through the soft-float runtime helpers. Every check prints `ok` or
 //! `FAIL`; `black_box` keeps the work at run time.
 
 #![no_std]
 #![no_main]
-#![cfg_attr(any(target_arch = "ez80", feature = "math"), feature(core_float_math))]
-#![cfg_attr(not(target_arch = "ez80"), allow(dead_code, unused_macros))]
+#![feature(core_float_math)]
 
 use agon_mos::{print, println};
 use core::fmt::Write;
@@ -138,9 +137,7 @@ fn floats() {
     check("f64 to f32", bb(0.1f64) as f32 == 0.1f32);
 }
 
-/// Float formatting and parsing: core's code and tables for these are ~80 KiB, more than
-/// the 64 KiB segment a Z80-mode program has.
-#[cfg(target_arch = "ez80")]
+/// Float formatting and parsing (core's code and tables for these are ~80 KiB).
 fn float_fmt() {
     let x = bb(1.0f64 / 3.0);
     // formatting (core's float printing: dragon/grisu on u64/u128)
@@ -164,9 +161,7 @@ fn float_fmt() {
 }
 
 /// libm functions (compiler_builtins' f64 versions, not AgDev's 32-bit-double ones) and
-/// float `%`. In Z80 mode these do not fit in one program with the rest, so there they
-/// are built separately: `--features math`.
-#[cfg(any(target_arch = "ez80", feature = "math"))]
+/// float `%`.
 fn math() {
     let x = bb(1.0f64 / 3.0);
     let y = bb(2.0f64);
@@ -190,17 +185,9 @@ fn math() {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn main() -> isize {
-    let mode = if cfg!(target_arch = "ez80") {
-        "ADL"
-    } else {
-        "Z80"
-    };
-    println!("Rust float test on Agon ({} mode)", mode);
-    #[cfg(any(target_arch = "ez80", not(feature = "math")))]
+    println!("Rust float test on Agon");
     floats();
-    #[cfg(any(target_arch = "ez80", feature = "math"))]
     math();
-    #[cfg(target_arch = "ez80")]
     float_fmt();
     let fails = unsafe { FAILS };
     print!("\n{} failures\n", fails);

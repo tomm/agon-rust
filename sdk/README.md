@@ -87,8 +87,8 @@ pub extern "C" fn main() -> isize {
 ```
 
 `agon_mos` provides `print!`/`println!` (VDU output), `putchar`, `write`, `getkey`,
-`exit` and a panic handler. For anything else, call MOS with inline assembly
-(`#![feature(asm_experimental_arch)]`):
+`exit` and a panic handler. For anything else, call MOS with inline assembly (`asm!`,
+no feature attribute needed):
 
 ```rust
 use core::arch::asm;

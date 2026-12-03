@@ -157,7 +157,8 @@ and `examples/floats` builds its libm/`%` checks separately (`--features math`).
 
 ## Inline assembly
 
-`asm!` works in both modes with `#![feature(asm_experimental_arch)]`:
+`asm!` works in both modes (no feature gate: the Z80/eZ80 asm support is marked stable in
+this rustc):
 
 | Class | Registers | Types |
 | --- | --- | --- |

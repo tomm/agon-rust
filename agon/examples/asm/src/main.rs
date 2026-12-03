@@ -3,7 +3,6 @@
 
 #![no_std]
 #![no_main]
-#![feature(asm_experimental_arch)]
 
 use agon_mos::{print, println};
 use core::arch::asm;

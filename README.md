@@ -74,13 +74,31 @@ llvm-config`); in a clone at another path, edit it to match. Then:
 
 ```sh
 cd rust
-./x build --stage 1 compiler/rustc library
+./x build --stage 1 compiler/rustc library src/tools/rust-analyzer/crates/proc-macro-srv-cli
 cd ..
 ```
 
 This builds the stage 1 rustc (`rust/build/host/stage1`) and the host standard library that
 cargo needs for build scripts. The target's own `core`/`alloc` are compiled by each project
-(`-Zbuild-std`).
+(`-Zbuild-std`). The last path is rust-analyzer's proc-macro server
+(`stage1/libexec/rust-analyzer-proc-macro-srv`). Editors use it to expand proc macros, and it
+has to match this rustc. `sdk/make-dist` puts it in the tarball. Keep all three paths in one
+`./x build` invocation: each invocation recreates the stage1 sysroot with only what it built,
+so building the server on its own removes the host std, and the reverse.
+
+Editors also need a rust-analyzer built from these sources. A stock one panics on
+`ez80-agon-mos` (`ptr_sized_integer: unknown pointer bit size 24`), because its `rustc_abi`
+(the crates.io `ra-ap-rustc_abi`) knows no 24-bit pointers. `rust/src/tools/rust-analyzer`
+patches in a copy with the fork's `Integer::I24` (`lib/ra-ap-rustc_abi`). It needs a newer
+cargo than stable, so build it with bootstrap's stage 0 toolchain:
+
+```sh
+cd rust/src/tools/rust-analyzer
+PATH="$PWD/../../../build/x86_64-unknown-linux-gnu/stage0/bin:$PATH" cargo build --release -p rust-analyzer
+cd ../../../..
+```
+
+`sdk/make-dist` ships it as `toolchain/bin/rust-analyzer`.
 
 ### 5. Try it
 

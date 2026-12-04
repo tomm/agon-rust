@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 # Cargo runner for ez80-agon-mos: turn the linked ELF into a MOS executable (.bin next to the
-# ELF) and run it in the headless Agon CLI emulator, printing what the program writes.
+# ELF) and run it in an Agon emulator.
 #
-#   agon-run path/to/prog.elf
+#   agon-rust-run path/to/prog.elf
 #
-# Env: AGON_EMULATOR (agon-cli-emulator binary), AGON_MOS (MOS firmware),
+# By default, starts fab-agon-emulator (from PATH) with the ELF's directory (e.g.
+# target/ez80-agon-mos/release/) as its SD card, and an autoexec.txt there that loads and
+# runs the program.
+#
+# With AGON_EMULATOR set to a headless emulator (agon-cli-emulator, a name on PATH or a
+# path), runs the program in it instead and prints what it writes, for tests:
+#      AGON_MOS (MOS firmware; default: the emulator's own),
 #      AGON_TIMEOUT (seconds to let the emulator run, default 10),
 #      AGON_SDCARD_IMG=1: run from a fresh FAT SD card image (needs mkfs.fat and mcopy from
 #      mtools), so file access goes through MOS's own FatFs; by default the emulator maps
@@ -16,13 +22,18 @@ bin="${elf%.elf}.bin"
 name="$(basename "$bin")"
 
 ez80-none-elf-objcopy -O binary "$elf" "$bin"
-echo "agon-run: $bin ($(stat -c %s "$bin") bytes)" >&2
+echo "agon-rust-run: $bin ($(stat -c %s "$bin") bytes)" >&2
 
-if [[ ! -x "${AGON_EMULATOR:-}" ]]; then
-    echo "agon-run: set AGON_EMULATOR to the agon-cli-emulator binary to run it" >&2
-    exit 0
+if [[ -z "${AGON_EMULATOR:-}" ]]; then
+    dir="$(dirname "$bin")"
+    printf 'load %s\nrun\n' "$name" > "$dir/autoexec.txt"
+    command -v fab-agon-emulator >/dev/null ||
+        { echo "agon-rust-run: fab-agon-emulator is not on PATH" >&2; exit 1; }
+    exec fab-agon-emulator --sdcard "$dir"
 fi
 
+command -v "$AGON_EMULATOR" >/dev/null ||
+    { echo "agon-rust-run: AGON_EMULATOR=$AGON_EMULATOR: not found" >&2; exit 1; }
 sd="$(mktemp -d)"
 trap 'rm -rf "$sd"' EXIT
 if [ "${AGON_SDCARD_IMG:-0}" = 1 ]; then

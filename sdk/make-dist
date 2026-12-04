@@ -11,10 +11,10 @@
 #
 # --no-agondev  leave AgDev out; users then need it installed (env.sh looks in $AGONDEV)
 # --test        unpack the tarball in a temporary directory and build programs with it
-#               (a new project from agon-new, and the smoke, asm, heap and files
-#               examples; files only with mkfs.fat and mcopy) in a
-#               clean environment (no ~/.cargo, minimal PATH); runs them too if
-#               AGON_EMULATOR is set
+#               (a new project from agon-rust-new, and the smoke, asm, heap and files
+#               examples) in a clean environment (no ~/.cargo, minimal PATH); runs them
+#               too, headless, if AGON_EMULATOR is set (e.g. AGON_EMULATOR=agon-cli-emulator;
+#               files only with mkfs.fat and mcopy)
 #
 # RUST_BUILD_DIR (default rust/build) and RA_TARGET_DIR (default
 # rust/src/tools/rust-analyzer/target) say where rustc and rust-analyzer were built.
@@ -133,18 +133,18 @@ done
 # The examples workspace: agon/'s profiles, with the examples as members.
 sed -e 's|^members = .*|members = ["hello", "smoke", "floats", "asm", "heap", "files"]|' \
     "$root/agon/Cargo.toml" > "$d/examples/Cargo.toml"
-# Programs use agon/'s cargo config, with agon-run found on PATH.
+# Programs use agon/'s cargo config, with agon-rust-run found on PATH.
 mkdir -p "$d/examples/.cargo"
-sed -e 's|runner = "tools/agon-run"|runner = "agon-run"|' \
+sed -e 's|runner = "tools/agon-rust-run"|runner = "agon-rust-run"|' \
     -e 's|^# Build for the Agon Light.*|# Build for the Agon Light (MOS) with the agon-rust toolchain.|' \
     -e 's|^# Expects ~/.local/agondev/bin.*|# Needs env.sh sourced (PATH, RUSTC, AGONDEV).|' \
     "$root/agon/.cargo/config.toml" > "$d/examples/.cargo/config.toml"
-grep -q 'runner = "agon-run"' "$d/examples/.cargo/config.toml" || die "cargo config: runner not rewritten"
+grep -q 'runner = "agon-rust-run"' "$d/examples/.cargo/config.toml" || die "cargo config: runner not rewritten"
 cp -r "$sdk/template" "$d/template"
 mkdir -p "$d/template/.cargo"
 cp "$d/examples/.cargo/config.toml" "$d/template/.cargo/config.toml"
 mkdir -p "$d/bin"
-cp "$root/agon/tools/agon-run" "$sdk/bin/agon-new" "$d/bin/"
+cp "$root/agon/tools/agon-rust-run" "$sdk/bin/agon-rust-new" "$d/bin/"
 cp "$sdk/env.sh" "$sdk/README.md" "$d/"
 
 {
@@ -165,6 +165,10 @@ echo "$tarball ($(du -h "$tarball" | cut -f1))"
 
 if [[ $run_test == 1 ]]; then
     echo "make-dist: testing the tarball" >&2
+    # The clean PATH below would not find an emulator given by name.
+    if [[ -n "${AGON_EMULATOR:-}" ]]; then
+        AGON_EMULATOR="$(command -v "$AGON_EMULATOR")" || die "AGON_EMULATOR=$AGON_EMULATOR: not found"
+    fi
     t="$(mktemp -d)"
     trap 'rm -rf "$stage" "$t"' EXIT
     tar -C "$t" -xJf "$tarball"
@@ -176,11 +180,14 @@ if [[ $run_test == 1 ]]; then
         bash -euo pipefail -c '
             mkdir -p "$HOME"
             . "'"$t/$name"'/env.sh"
-            # Runs a cargo command; with an emulator, its output must contain $1.
+            # Runs `cargo run ARGS`, with an emulator (headless) checking that its output
+            # contains $1; without, `cargo build ARGS` (cargo run would start the GUI one).
             expect() {
                 local want="$1" out
                 shift
-                out="$("$@" 2>&1)" || { echo "$out"; return 1; }
+                local cmd=run
+                [[ -n "${AGON_EMULATOR:-}" ]] || cmd=build
+                out="$(cargo "$cmd" "$@" 2>&1)" || { echo "$out"; return 1; }
                 echo "$out"
                 if [[ -n "${AGON_EMULATOR:-}" ]] && ! grep -q "$want" <<<"$out"; then
                     echo "make-dist: expected \"$want\" from: $*" >&2
@@ -188,16 +195,17 @@ if [[ $run_test == 1 ]]; then
                 fi
             }
             cd "$HOME"
-            agon-new hello-agon
-            (cd hello-agon && expect "Hello from Rust" cargo run --release)
-            test -s hello-agon/target/ez80-agon-mos/release/hello-agon.bin
+            agon-rust-new hello-agon
+            (cd hello-agon && expect "Hello from Rust" --release)
+            test -s hello-agon/target/ez80-agon-mos/release/hello-agon.elf
             cd "'"$t/$name"'/examples"
-            expect "^0 failures" cargo run -p smoke --release
-            expect "^0 failures" cargo run -p asm --release
-            expect "^0 failures" cargo run -p heap --release
-            # files needs MOS'"'"'s own FatFs: an SD card image (mkfs.fat, mcopy).
-            if command -v mkfs.fat >/dev/null && command -v mcopy >/dev/null; then
-                AGON_SDCARD_IMG=1 AGON_TIMEOUT=30 expect "^0 failures" cargo run -p files --release
+            expect "^0 failures" -p smoke --release
+            expect "^0 failures" -p asm --release
+            expect "^0 failures" -p heap --release
+            # Running files needs MOS'"'"'s own FatFs: an SD card image (mkfs.fat, mcopy).
+            if [[ -z "${AGON_EMULATOR:-}" ]] ||
+                { command -v mkfs.fat >/dev/null && command -v mcopy >/dev/null; }; then
+                AGON_SDCARD_IMG=1 AGON_TIMEOUT=30 expect "^0 failures" -p files --release
             else
                 echo "make-dist: no mkfs.fat/mcopy: not running the files example" >&2
             fi

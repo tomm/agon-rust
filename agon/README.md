@@ -8,7 +8,7 @@ library from `libagon.a`.
 ```
 $ . tools/env.sh
 $ $CARGO_BIN run -p hello --release
-agon-run: target/ez80-agon-mos/release/hello.bin (4211 bytes)
+agon-rust-run: target/ez80-agon-mos/release/hello.bin (4211 bytes)
 Hello from Rust on the Agon!
 sum of squares 1..=10 = 385
 ```
@@ -25,14 +25,15 @@ sum of squares 1..=10 = 385
 | `examples/floats`, `examples/asm` | f32/f64 arithmetic, conversions, comparisons, libm, float formatting/parsing; `asm!` |
 | `examples/heap` | `alloc`: `Box`, `Vec`, `String`, `format!`, `BTreeMap`, `VecDeque`, `Rc`, over-aligned types, a random alloc/realloc/free stress test, running out of memory |
 | `examples/files` | `agon_mos::fs`: files, seeking, directories, renaming, errors (run with `AGON_SDCARD_IMG=1`, see "Files") |
-| `tools/agon-run` | cargo runner: ELF → MOS `.bin`, runs it in the headless Agon CLI emulator (`AGON_TIMEOUT` seconds; `AGON_SDCARD_IMG=1` for a FAT image as SD card) |
+| `tools/agon-rust-run` | cargo runner: ELF → MOS `.bin`, then starts `fab-agon-emulator` with the target directory as SD card and an `autoexec.txt` that runs it; with `AGON_EMULATOR=agon-cli-emulator`, runs it headless and prints its output (`AGON_TIMEOUT` seconds; `AGON_SDCARD_IMG=1` for a FAT image as SD card) |
 | `tools/test-libcalls` | generated tests of the runtime helpers (`libcalls.s`, `float.s`, AgDev's `libagon.a`; results and register preservation) run in the emulator: 1471 tests. Links the `compiler_builtins` rlib of the last build, so build a program first; float cases come from `tools/float_cases.py` |
 | `../sdk/make-dist` | packages rustc, cargo, the library sources, `agon-mos`, the examples and the needed AgDev parts as `dist/agon-rust-<date>-<commit>-x86_64-linux.tar.xz` (`--test` checks the result in a clean environment); `../sdk/README.md` is the README for its users |
 | `../tools/z80trace` | runs a `.bin` on the `ez80` CPU core with an optional per-instruction trace (debugging); pass `_main`'s address as entry to skip AgDev's startup code |
 
 Requirements: AgDev (`~/.local/agondev`, or `AGONDEV`: `bin/ez80-none-elf-as`/`-ld`/
 `-objcopy`, `lib/libagon.a`, `config/linker.conf`) and, to run programs,
-`agon-cli-emulator` from fab-agon-emulator (`AGON_EMULATOR`, `AGON_MOS` in `tools/env.sh`).
+fab-agon-emulator's `fab-agon-emulator` and `agon-cli-emulator` on `PATH` (`AGON_MOS` in
+`tools/env.sh` is the MOS for headless runs).
 
 ## How it works
 
@@ -91,7 +92,7 @@ the `File` itself may move. So `fs` needs the `alloc` feature (default); `io` an
 work without it, apart from the functions returning owned data.
 
 `examples/files` tests all of it. Run it with `AGON_SDCARD_IMG=1` (needs `mkfs.fat` and
-`mcopy`): `agon-run` then gives the emulator a FAT SD card image, so MOS's own FatFs
+`mcopy`): `agon-rust-run` then gives the emulator a FAT SD card image, so MOS's own FatFs
 handles the calls. By default the emulator maps the SD card to a host directory and traps
 FatFs functions itself, and not all of them faithfully: `f_sync` is not trapped (error 9),
 `f_write` does not update the size `ffs_fsize` reports, `f_lseek` does not extend a file,

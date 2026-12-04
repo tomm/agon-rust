@@ -1,7 +1,7 @@
 # Source this to build Agon programs:  . /path/to/agon-rust/env.sh
 #
 # Puts this toolchain's cargo/rustc, the eZ80 binutils (the assembler and linker rustc
-# runs) and agon-new/agon-run on PATH.
+# runs) and agon-rust-new/agon-rust-run on PATH.
 
 AGON_SDK="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 export AGON_SDK

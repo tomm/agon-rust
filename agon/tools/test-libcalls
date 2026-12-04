@@ -21,7 +21,7 @@ done
 ez80-none-elf-ld --no-warn-rwx-segments --gc-sections -L "$agondev/lib" -L "$agondev/config" \
     -T linker.conf --defsym=RAM_START=0x40000 --defsym=RAM_SIZE=0x70000 \
     --defsym=_has_exit_handler=0 -o "$work/t.elf" "$work"/tests.o "$work"/libcalls.o "$work"/float.o "$cb" -lagon
-AGON_TIMEOUT="${AGON_TIMEOUT:-20}" "$here/agon-run" "$work/t.elf" | tee "$work/out.txt"
+AGON_EMULATOR="${AGON_EMULATOR:-agon-cli-emulator}" AGON_TIMEOUT="${AGON_TIMEOUT:-20}" "$here/agon-rust-run" "$work/t.elf" | tee "$work/out.txt"
 # Explain failures: which register bytes differ from what was expected.
 python3 -I - "$work/expect.json" "$work/out.txt" <<'PY'
 import json, re, sys

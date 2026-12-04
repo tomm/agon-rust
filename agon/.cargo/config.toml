@@ -10,7 +10,7 @@ build-std-features = ["compiler-builtins-mem"]
 
 [target.ez80-agon-mos]
 # Converts the linked ELF into a MOS .bin and runs it in the Agon CLI emulator.
-runner = "tools/agon-run"
+runner = "tools/agon-rust-run"
 rustflags = [
     # AgDev's linker script and memory layout (agon-mos/build.rs adds its directory to the
     # link search path); RAM_START/RAM_SIZE as in AgDev's makefile.inc.

@@ -11,7 +11,7 @@ AgDev provides the assembler, linker, startup code and C library.
 | `rust/` | submodule: rustc with the target (branch `agon`) |
 | `llvm-compiler-ez80/` | submodule: the eZ80 LLVM fork with local fixes (branch `ce-z80`) |
 | `config/rust-bootstrap.toml` | rustc's build configuration |
-| `sdk/` | `make-dist` (packages the toolchain as a tarball), `docker-dist` (the same in a Debian 12 container) and the README, `env.sh`, `agon-new` and project template that go into it |
+| `sdk/` | `make-dist` (packages the toolchain as a tarball), `docker-dist` (the same in a Debian 12 container) and the README, `env.sh`, `agon-rust-new` and project template that go into it |
 | `tools/` | `z80trace` (eZ80 tracer for debugging); `venv/` (Python virtualenv with cmake/ninja, created below) |
 
 To build Agon programs with a packaged toolchain instead, see `sdk/README.md` (it is the
@@ -102,19 +102,20 @@ cd ../../../..
 
 ### 5. Try it
 
-To run programs you need `agon-cli-emulator` from
-[fab-agon-emulator](https://github.com/tomm/fab-agon-emulator) and its MOS firmware
-(`mos_platform.bin`). Without them, programs are still built (to a `.bin` for the Agon).
+To run programs you need [fab-agon-emulator](https://github.com/tomm/fab-agon-emulator) on
+`PATH`: `fab-agon-emulator`, and `agon-cli-emulator` for headless runs and tests.
 
 ```sh
 cd agon
-export AGON_EMULATOR=/path/to/agon-cli-emulator   # defaults: see tools/env.sh
-export AGON_MOS=/path/to/mos_platform.bin
 . tools/env.sh            # AgDev on PATH, RUSTC=stage1 rustc, CARGO_BIN=bootstrap cargo
-$CARGO_BIN run -p hello --release
-$CARGO_BIN run -p smoke --release   # broad test; prints "0 failures"
-tools/test-libcalls                 # runtime helper tests; prints "DONE 1471"
+$CARGO_BIN run -p hello --release   # opens fab-agon-emulator, which runs it
+# Headless, printing the output (AGON_MOS in tools/env.sh selects the MOS firmware):
+AGON_EMULATOR=agon-cli-emulator $CARGO_BIN run -p smoke --release   # prints "0 failures"
+tools/test-libcalls                 # runtime helper tests, headless; prints "DONE 1471"
 ```
+
+`$CARGO_BIN build` only builds (`target/ez80-agon-mos/release/hello.elf`); `run` also
+makes the MOS executable (`hello.bin` next to it).
 
 The first build compiles `core`, `alloc` and `compiler_builtins` for the target (about a
 minute). `agon/README.md` lists the examples and tools.
@@ -127,9 +128,9 @@ sdk/make-dist --test
 
 writes `dist/agon-rust-<date>-<commit>-x86_64-linux.tar.xz` (about 100 MB) with rustc,
 cargo, the library sources, `agon-mos`, the examples and the AgDev parts (`--no-agondev`
-leaves AgDev out), and with `--test` unpacks it and builds and runs programs with it in a
-clean environment. Only files git tracks are packaged; the tarball is named after the root
-repository's commit.
+leaves AgDev out), and with `--test` unpacks it and builds programs with it in a clean
+environment (and runs them, with `AGON_EMULATOR=agon-cli-emulator`). Only files git tracks
+are packaged; the tarball is named after the root repository's commit.
 
 The tarball's rustc and cargo need the glibc they were built against. For one that runs on
 older distributions, build it in a Debian 12 container (glibc 2.36) instead:

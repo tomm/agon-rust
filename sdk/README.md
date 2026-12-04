@@ -18,8 +18,8 @@ and inline assembly (`asm!`).
 | `toolchain/` | `rustc` (built against CE-Programming's eZ80 LLVM fork), `cargo`, host `std` for build scripts, the `core`/`compiler_builtins` sources that `-Zbuild-std` compiles |
 | `agondev/` | the parts of [AgDev](https://github.com/pcawte/AgDev) used: GNU binutils for `ez80-none-elf` (assembler, linker, `objcopy`, …), `libagon.a` and `linker.conf` (startup code, C library). Missing if the tarball was made with `--no-agondev`: then install AgDev and set `AGONDEV` |
 | `agon-mos/` | runtime crate every program depends on: startup/exit, MOS calls, `print!`/`println!`, panic handler, global allocator, files and directories (`fs`, `io`, `env`), the runtime helpers the compiler calls |
-| `bin/agon-new` | creates a new project |
-| `bin/agon-run` | cargo runner: turns the linked ELF into a MOS `.bin`, and runs it in the emulator if `AGON_EMULATOR` is set (`AGON_SDCARD_IMG=1`: on a FAT SD card image; see Files) |
+| `bin/agon-rust-new` | creates a new project |
+| `bin/agon-rust-run` | cargo runner: turns the linked ELF into a MOS `.bin` and runs it in fab-agon-emulator, or headless with `AGON_EMULATOR=agon-cli-emulator` (`AGON_SDCARD_IMG=1`: on a FAT SD card image; see Files) |
 | `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`), `files` (`agon_mos::fs`) |
 | `VERSION` | the git commits this was built from |
 
@@ -37,7 +37,7 @@ The toolchain can live anywhere; `env.sh` finds it relative to itself.
 
 ```sh
 $ . /path/to/agon-rust/env.sh
-$ agon-new mygame
+$ agon-rust-new mygame
 $ cd mygame
 $ cargo build --release
 $ ls target/ez80-agon-mos/release/mygame.elf
@@ -58,15 +58,22 @@ $ cargo run -p smoke --release
 
 ### Running in the emulator
 
+`cargo run` starts [fab-agon-emulator](https://github.com/tomm/fab-agon-emulator) (it must be
+on `PATH`) with `target/ez80-agon-mos/release/` as its SD card. `agon-rust-run` writes the
+program there as a MOS executable (`mygame.bin`), with an `autoexec.txt` that loads and
+runs it when MOS starts.
+
+To run it headless instead and see its output in the terminal, as tests do, use the
+emulator's `agon-cli-emulator`:
+
 ```sh
-$ export AGON_EMULATOR=/path/to/agon-cli-emulator
-$ export AGON_MOS=/path/to/mos_platform.bin     # if not in the emulator's default place
-$ cargo run --release
-agon-run: target/ez80-agon-mos/release/mygame.bin (4211 bytes)
+$ AGON_EMULATOR=agon-cli-emulator cargo run --release
+agon-rust-run: target/ez80-agon-mos/release/mygame.bin (4211 bytes)
 Hello from Rust on the Agon!
 ```
 
-The program runs for `AGON_TIMEOUT` seconds (default 10) and its output is printed.
+The program then runs for `AGON_TIMEOUT` seconds (default 10). `AGON_MOS=/path/to/mos.bin`
+selects other MOS firmware.
 
 ## Writing programs
 
@@ -142,10 +149,10 @@ and system variables are not expanded. Each `File` owns its FatFs `FIL` (in a sm
 block, so `fs` needs the heap); there is no limit on open files beyond memory. See
 `examples/files`.
 
-In the emulator, run file programs with `AGON_SDCARD_IMG=1` (needs `mkfs.fat` and `mcopy`
-from dosfstools/mtools): the SD card is then a FAT image, served by MOS's own FatFs. The
-default host-directory SD card emulates FatFs calls, not all of them faithfully (e.g.
-`sync_all` fails and a file's size is not updated by writes).
+To test file programs headless, run them with `AGON_SDCARD_IMG=1` too (needs `mkfs.fat`
+and `mcopy` from dosfstools/mtools): the SD card is then a FAT image, served by MOS's own
+FatFs. The default host-directory SD card emulates FatFs calls, not all of them faithfully
+(e.g. `sync_all` fails and a file's size is not updated by writes).
 
 ### Inline assembly
 

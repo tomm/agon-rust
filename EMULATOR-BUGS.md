@@ -2,8 +2,9 @@
 
 Found while writing `agon_mos::fs` (the Rust wrappers for MOS's `ffs_*` FatFs calls,
 2026-12-03). They apply only to the emulator's **hostfs** mode (`--sdcard <dir>`, the
-default; `agon-run` uses it unless told otherwise). With `--sdcard-img <FAT image>`, MOS's
-own FatFs runs, and `examples/files` passes in full there.
+default; `agon-rust-run` uses it unless told otherwise: `cargo run` gives fab-agon-emulator
+the target directory as SD card). With `--sdcard-img <FAT image>`, MOS's own FatFs runs,
+and `examples/files` passes in full there.
 
 Emulator checked: `~/mycode/agon/fab-agon-emulator`, `v1.2.6` (commit `9195e0f`), MOS 3.0.2.
 All code references are to `agon-ez80-emulator/src/agon_machine.rs` (the `hostfs_mos_f_*`
@@ -111,12 +112,13 @@ tested. `f_mount` always succeeds.
 
 ```sh
 cd agon && . tools/env.sh
+export AGON_EMULATOR=agon-cli-emulator                                # headless, printing output
 AGON_TIMEOUT=20 $CARGO_BIN run -p files --release                     # hostfs: fails (#2, seek from end)
 AGON_SDCARD_IMG=1 AGON_TIMEOUT=30 $CARGO_BIN run -p files --release   # FAT image: 0 failures
 ```
 
-`AGON_SDCARD_IMG=1` makes `tools/agon-run` build a 32 MiB FAT image (`mkfs.fat`), copy the
-program onto it (`mcopy`) and pass `--sdcard-img`. To see a single bug, edit
+`AGON_SDCARD_IMG=1` makes `tools/agon-rust-run` build a 32 MiB FAT image (`mkfs.fat`),
+copy the program onto it (`mcopy`) and pass `--sdcard-img`. To see a single bug, edit
 `examples/files/src/main.rs` (each check prints `ok`/`FAIL`). The emulator's own trace:
 `debug_hostfs` in `AgonMachine`.
 

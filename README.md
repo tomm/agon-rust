@@ -17,6 +17,33 @@ AgDev provides the assembler, linker, startup code and C library.
 To build Agon programs with a packaged toolchain instead, see `sdk/README.md` (it is the
 README inside the tarball).
 
+## Building the tarball in docker
+
+One command builds the whole toolchain in a Debian 12 container and packages it:
+
+```sh
+git -c protocol.file.allow=always submodule update --init   # once, see step 1 below
+sdk/docker-dist
+```
+
+It writes `dist/agon-rust-<date>-<commit>-x86_64-linux.tar.xz` (about 100 MB), which runs on
+x86-64 Linux with glibc 2.36 or newer. It needs only docker, network access and about 13 GB
+of disk; no AgDev, Rust or LLVM on the host. The first run takes about an hour, and later
+runs rebuild only what changed.
+
+* **What it builds:** this working tree (uncommitted changes included). LLVM, rustc and
+  rust-analyzer go into `build-docker/` (gitignored), apart from the host builds of steps 3
+  and 4.
+* **AgDev parts:** `libagon.a` and `linker.conf` come from a pinned AgDev release. Its
+  binutils are built from GNU Binutils 2.45, because AgDev's own need glibc 2.38; see
+  `sdk/docker/Dockerfile`.
+* **Testing:** it runs `make-dist --test`, which builds programs with the new tarball in a
+  clean environment. It doesn't run them, as there is no emulator in the container. Any
+  arguments you give are passed to `make-dist` instead.
+* **The last line** says which glibc version the tarball needs.
+
+The rest of this README builds the toolchain on the host instead.
+
 ## Building the toolchain
 
 Needs x86-64 Linux with git, Python 3, a C/C++ compiler (gcc or clang), network access (rust's
@@ -133,19 +160,7 @@ environment (and runs them, with `AGON_EMULATOR=agon-cli-emulator`). Only files 
 are packaged; the tarball is named after the root repository's commit.
 
 The tarball's rustc and cargo need the glibc they were built against. For one that runs on
-older distributions, build it in a Debian 12 container (glibc 2.36) instead:
-
-```sh
-sdk/docker-dist
-```
-
-It takes no arguments (any are passed on to `make-dist`; the default is `--test`) and needs
-only docker and network access. The container builds this working tree, with the repository
-mounted at its own path, into `build-docker/` (about 13 GB), apart from the builds of steps 3
-and 4: LLVM, rustc and rust-analyzer. AgDev's `libagon.a` and `linker.conf` come from a
-pinned AgDev release, and its binutils are built from GNU Binutils 2.45 (AgDev's own need
-glibc 2.38); see `sdk/docker/Dockerfile`. Then it runs `make-dist` and prints the newest
-glibc the tarball needs. The first run takes about an hour; later ones are incremental.
+older distributions, use `sdk/docker-dist` (see "Building the tarball in docker" above).
 
 ## After changing things
 

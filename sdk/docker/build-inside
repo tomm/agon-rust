@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Runs in the sdk/docker-dist container, with the repository $ROOT mounted at its own path:
+# builds LLVM, rustc and rust-analyzer from its working tree into $ROOT/build-docker (apart
+# from the host's builds, which were linked against the host's glibc), then runs
+# sdk/make-dist with the given arguments.
+set -euo pipefail
+
+: "${ROOT:?}"
+bd="$ROOT/build-docker"
+host=x86_64-unknown-linux-gnu
+jobs="$(nproc)"
+log() { echo "docker-dist: $*" >&2; }
+
+export HOME="$bd/home" CARGO_HOME="$bd/cargo-home"
+mkdir -p "$HOME"
+
+# LLVM. rust's bootstrap relinks rustc only when llvm-config is newer, so touch it when
+# anything was rebuilt.
+log "LLVM"
+if [[ ! -f "$bd/llvm/build.ninja" ]]; then
+    cmake -S "$ROOT/llvm-compiler-ez80/llvm" -B "$bd/llvm" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_ASSERTIONS=ON \
+        -DLLVM_TARGETS_TO_BUILD=X86 -DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Z80 \
+        -DLLVM_ENABLE_PROJECTS= -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF \
+        -DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF \
+        -DLLVM_PARALLEL_LINK_JOBS=4 -DLLVM_INSTALL_UTILS=ON -DCMAKE_INSTALL_PREFIX="$bd/llvm-install"
+fi
+changed=0
+ninja -C "$bd/llvm" -n | grep -q '^ninja: no work to do' || changed=1
+ninja -C "$bd/llvm" install >/dev/null
+[[ $changed == 1 ]] && touch "$bd/llvm-install/bin/llvm-config"
+
+# rustc: the repository's bootstrap configuration, with this LLVM and build directory.
+log "rustc"
+(cd "$ROOT/rust" && ./x build -j "$jobs" --build-dir "$bd/rust" \
+    --set "target.$host.llvm-config=$bd/llvm-install/bin/llvm-config" \
+    --stage 1 compiler/rustc library src/tools/rust-analyzer/crates/proc-macro-srv-cli)
+
+# rust-analyzer, if it has the copy of rustc_abi that knows 24-bit pointers (a stock one
+# panics on ez80-agon-mos).
+ra="$ROOT/rust/src/tools/rust-analyzer"
+export RA_TARGET_DIR="$bd/rust-analyzer"
+if [[ -d "$ra/lib/ra-ap-rustc_abi" ]]; then
+    log "rust-analyzer"
+    (cd "$ra" && PATH="$bd/rust/$host/stage0/bin:$PATH" CARGO_TARGET_DIR="$RA_TARGET_DIR" \
+        cargo build -j "$jobs" --release -p rust-analyzer)
+else
+    log "warning: rust-analyzer is not patched for 24-bit pointers; not building it"
+    rm -f "$RA_TARGET_DIR/release/rust-analyzer"
+fi
+
+export RUST_BUILD_DIR="$bd/rust"   # AGONDEV: the image's /opt/agondev
+
+log "make-dist $*"
+out="$("$ROOT/sdk/make-dist" "$@" | tee /dev/stderr |
+    awk '!f && /\.tar\.xz \(/ { print $1; f = 1 }')"
+
+# The newest glibc symbol version anything in the tarball needs.
+t="$(mktemp -d)"
+tar -C "$t" -xJf "$out"
+need="$(find "$t" -type f -exec sh -c 'file -b "$1" | grep -q "^ELF.*dynamically linked" && objdump -T "$1"' _ {} \; 2>/dev/null |
+    grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
+rm -rf "$t"
+log "$(basename "$out") needs glibc ${need#GLIBC_} or newer"

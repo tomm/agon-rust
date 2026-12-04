@@ -15,6 +15,9 @@
 #               examples; files only with mkfs.fat and mcopy) in a
 #               clean environment (no ~/.cargo, minimal PATH); runs them too if
 #               AGON_EMULATOR is set
+#
+# RUST_BUILD_DIR (default rust/build) and RA_TARGET_DIR (default
+# rust/src/tools/rust-analyzer/target) say where rustc and rust-analyzer were built.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -33,8 +36,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 agondev="${AGONDEV:-$HOME/.local/agondev}"
-stage1="$root/rust/build/host/stage1"
-cargo_bin="$root/rust/build/x86_64-unknown-linux-gnu/stage0/bin/cargo"
+rust_build="${RUST_BUILD_DIR:-$root/rust/build}"
+stage1="$rust_build/host/stage1"
+cargo_bin="$rust_build/x86_64-unknown-linux-gnu/stage0/bin/cargo"
 host=x86_64-unknown-linux-gnu
 
 die() { echo "make-dist: $*" >&2; exit 1; }
@@ -87,7 +91,7 @@ else
 fi
 # rust-analyzer built from rust/'s sources (it uses a patched rustc_abi that knows 24-bit
 # pointers; a stock one panics on ez80-agon-mos): see README.md.
-ra="$root/rust/src/tools/rust-analyzer/target/release/rust-analyzer"
+ra="${RA_TARGET_DIR:-$root/rust/src/tools/rust-analyzer/target}/release/rust-analyzer"
 if [[ -x "$ra" ]]; then
     [[ -n "$(find "$root/rust/src/tools/rust-analyzer" -path '*/target' -prune -o -newer "$ra" -name '*.rs' -print -quit)" ]] &&
         echo "make-dist: warning: rust-analyzer sources are newer than $ra; rebuild it?" >&2

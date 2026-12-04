@@ -11,7 +11,7 @@ AgDev provides the assembler, linker, startup code and C library.
 | `rust/` | submodule: rustc with the target (branch `agon`) |
 | `llvm-compiler-ez80/` | submodule: the eZ80 LLVM fork with local fixes (branch `ce-z80`) |
 | `config/rust-bootstrap.toml` | rustc's build configuration |
-| `sdk/` | `make-dist` (packages the toolchain as a tarball) and the README, `env.sh`, `agon-new` and project template that go into it |
+| `sdk/` | `make-dist` (packages the toolchain as a tarball), `docker-dist` (the same in a Debian 12 container) and the README, `env.sh`, `agon-new` and project template that go into it |
 | `tools/` | `z80trace` (eZ80 tracer for debugging); `venv/` (Python virtualenv with cmake/ninja, created below) |
 
 To build Agon programs with a packaged toolchain instead, see `sdk/README.md` (it is the
@@ -130,6 +130,21 @@ cargo, the library sources, `agon-mos`, the examples and the AgDev parts (`--no-
 leaves AgDev out), and with `--test` unpacks it and builds and runs programs with it in a
 clean environment. Only files git tracks are packaged; the tarball is named after the root
 repository's commit.
+
+The tarball's rustc and cargo need the glibc they were built against. For one that runs on
+older distributions, build it in a Debian 12 container (glibc 2.36) instead:
+
+```sh
+sdk/docker-dist
+```
+
+It takes no arguments (any are passed on to `make-dist`; the default is `--test`) and needs
+only docker and network access. The container builds this working tree, with the repository
+mounted at its own path, into `build-docker/` (about 13 GB), apart from the builds of steps 3
+and 4: LLVM, rustc and rust-analyzer. AgDev's `libagon.a` and `linker.conf` come from a
+pinned AgDev release, and its binutils are built from GNU Binutils 2.45 (AgDev's own need
+glibc 2.38); see `sdk/docker/Dockerfile`. Then it runs `make-dist` and prints the newest
+glibc the tarball needs. The first run takes about an hour; later ones are incremental.
 
 ## After changing things
 

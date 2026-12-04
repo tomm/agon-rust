@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Builds the dist tarball in a Debian 12 container, so that its rustc, cargo and binutils
+# need only glibc 2.36:
+#
+#   sdk/docker-dist [make-dist arguments; default --test]
+#
+# Needs only docker and network access (Debian packages, AgDev, binutils, rust's stage0
+# and crates). Builds this working tree in the container, into build-docker/ (gitignored;
+# about 13 GB), apart from the host's own builds: LLVM, rustc and rust-analyzer. AgDev's
+# libagon.a and linker.conf come from a pinned AgDev release, its binutils are built from
+# the GNU release (AgDev's own need glibc 2.38); see docker/Dockerfile. Then runs
+# make-dist, which writes dist/agon-rust-<date>-<commit>-x86_64-linux.tar.xz; without
+# arguments, with --test (it builds programs with the tarball; there is no emulator to run
+# them). The first run takes about an hour; later ones rebuild only what changed.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+image=agon-rust-dist
+[[ $# -gt 0 ]] || set -- --test
+
+command -v docker >/dev/null || { echo "docker-dist: needs docker" >&2; exit 1; }
+echo "docker-dist: image $image" >&2
+docker build --network host -q -t "$image" "$root/sdk/docker" >/dev/null
+
+# Host networking: works where the bridge network does not (e.g. after a kernel upgrade
+# without a reboot), and the build serves nothing.
+# A named container, stopped if this script is interrupted (the docker client exiting
+# leaves it running); --init passes signals on to the build.
+container="agon-rust-dist-$$"
+trap 'docker stop -t 5 "$container" >/dev/null 2>&1 || true' EXIT
+docker run --rm --init --name "$container" --network host --user "$(id -u):$(id -g)" \
+    -v "$root:$root" -e ROOT="$root" -e TERM="${TERM:-dumb}" \
+    "$image" bash "$root/sdk/docker/build-inside" "$@"

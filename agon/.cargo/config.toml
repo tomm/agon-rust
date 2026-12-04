@@ -12,13 +12,13 @@ build-std-features = ["compiler-builtins-mem"]
 # Converts the linked ELF into a MOS .bin and runs it in the Agon CLI emulator.
 runner = "tools/agon-rust-run"
 rustflags = [
-    # AgDev's linker script and memory layout (agon-mos/build.rs adds its directory to the
-    # link search path); RAM_START/RAM_SIZE as in AgDev's makefile.inc.
+    # AgonDev's linker script and memory layout (agon-mos/build.rs adds its directory to the
+    # link search path); RAM_START/RAM_SIZE as in AgonDev's makefile.inc.
     "-C", "link-arg=-Tlinker.conf",
     "-C", "link-arg=--defsym=RAM_START=0x40000",
     "-C", "link-arg=--defsym=RAM_SIZE=0x70000",
     "-C", "link-arg=--defsym=_has_exit_handler=0",
-    # AgDev's startup code reaches its exit path (.fini: ___exithl -> _exit -> __Exit, which
+    # AgonDev's startup code reaches its exit path (.fini: ___exithl -> _exit -> __Exit, which
     # restores SP/IY and returns to MOS with main's HL) by falling through from `call _main`.
     # Nothing references it unless the program calls exit(), so --gc-sections would drop it.
     "-C", "link-arg=--undefined=_exit",

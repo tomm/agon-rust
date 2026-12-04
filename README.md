@@ -3,7 +3,7 @@
 A Rust toolchain for [Agon Light](https://agonplatform.github.io/agon-docs/) MOS programs:
 target `ez80-agon-mos` (the eZ80 in ADL mode, 24-bit `usize`), with `core`, `alloc`,
 floating point and inline assembly. rustc is built against CE-Programming's eZ80 LLVM fork;
-AgDev provides the assembler, linker, startup code and C library.
+AgonDev provides the assembler, linker, startup code and C library.
 
 | Where | What |
 | --- | --- |
@@ -28,14 +28,14 @@ sdk/docker-dist
 
 It writes `dist/agon-rust-<date>-<commit>-x86_64-linux.tar.xz` (about 100 MB), which runs on
 x86-64 Linux with glibc 2.36 or newer. It needs only docker, network access and about 13 GB
-of disk; no AgDev, Rust or LLVM on the host. The first run takes about an hour, and later
+of disk; no AgonDev, Rust or LLVM on the host. The first run takes about an hour, and later
 runs rebuild only what changed.
 
 * **What it builds:** this working tree (uncommitted changes included). LLVM, rustc and
   rust-analyzer go into `build-docker/` (gitignored), apart from the host builds of steps 3
   and 4.
-* **AgDev parts:** `libagon.a` and `linker.conf` come from a pinned AgDev release. Its
-  binutils are built from GNU Binutils 2.45, because AgDev's own need glibc 2.38; see
+* **AgonDev parts:** `libagon.a` and `linker.conf` come from a pinned AgonDev release. Its
+  binutils are built from GNU Binutils 2.45, because AgonDev's own need glibc 2.38; see
   `sdk/docker/Dockerfile`.
 * **Testing:** it runs `make-dist --test`, which builds programs with the new tarball in a
   clean environment. It doesn't run them, as there is no emulator in the container. Any
@@ -65,9 +65,9 @@ submodules are the `agon` branch of
 `git config submodule.rust.url https://github.com/tomm/rust.git`, likewise
 `llvm-compiler-ez80` (`https://github.com/tomm/llvm-project.git`).
 
-### 2. AgDev
+### 2. AgonDev
 
-Install [AgDev](https://github.com/pcawte/AgDev) (see its instructions) in
+Install [AgonDev](https://github.com/AgonPlatform/agondev) (see its instructions) in
 `~/.local/agondev`, or anywhere and set `AGONDEV` to it. Used: `bin/ez80-none-elf-as`,
 `-ld`, `-objcopy`, `-ar` (rustc runs the assembler and linker), `lib/libagon.a` and
 `config/linker.conf`.
@@ -137,7 +137,7 @@ To run programs you need [fab-agon-emulator](https://github.com/tomm/fab-agon-em
 
 ```sh
 cd agon
-. tools/env.sh            # AgDev on PATH, RUSTC=stage1 rustc, CARGO_BIN=bootstrap cargo
+. tools/env.sh            # AgonDev on PATH, RUSTC=stage1 rustc, CARGO_BIN=bootstrap cargo
 $CARGO_BIN run -p hello --release   # opens fab-agon-emulator, which runs it
 # Headless, printing the output (AGON_MOS in tools/env.sh selects the MOS firmware):
 AGON_EMULATOR=agon-cli-emulator $CARGO_BIN run -p smoke --release   # prints "0 failures"
@@ -157,8 +157,8 @@ sdk/make-dist --test
 ```
 
 writes `dist/agon-rust-<date>-<commit>-x86_64-linux.tar.xz` (about 100 MB) with rustc,
-cargo, the library sources, `agon-mos`, the examples and the AgDev parts (`--no-agondev`
-leaves AgDev out), and with `--test` unpacks it and builds programs with it in a clean
+cargo, the library sources, `agon-mos`, the examples and the AgonDev parts (`--no-agondev`
+leaves AgonDev out), and with `--test` unpacks it and builds programs with it in a clean
 environment (and runs them, with `AGON_EMULATOR=agon-cli-emulator`). Only files git tracks
 are packaged; the tarball is named after the root repository's commit.
 

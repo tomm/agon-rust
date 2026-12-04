@@ -160,7 +160,7 @@ fn float_fmt() {
     check("parse f32", parsed == -0.15625);
 }
 
-/// libm functions (compiler_builtins' f64 versions, not AgDev's 32-bit-double ones) and
+/// libm functions (compiler_builtins' f64 versions, not AgonDev's 32-bit-double ones) and
 /// float `%`.
 fn math() {
     let x = bb(1.0f64 / 3.0);
@@ -174,7 +174,7 @@ fn math() {
         "f64 min/max",
         x.max(y) == y && x.min(y) == x && bb(f64::NAN).max(y) == y,
     );
-    // Through the libm functions (compiler_builtins), not AgDev's 32-bit-double ones.
+    // Through the libm functions (compiler_builtins), not AgonDev's 32-bit-double ones.
     check(
         "f64 sqrt",
         core::f64::math::sqrt(bb(2.0f64)) == 1.4142135623730951,

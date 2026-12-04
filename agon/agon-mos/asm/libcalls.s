@@ -1,4 +1,4 @@
-; ADL-mode runtime helpers that the CE-Programming LLVM backend calls but AgDev's
+; ADL-mode runtime helpers that the CE-Programming LLVM backend calls but AgonDev's
 ; libagon.a (built for an older clang) does not provide or gets wrong. Everything
 ; else comes from libagon.a, which is linked after this archive so that these
 ; definitions take precedence. Same contract as all backend libcalls: preserve every register except

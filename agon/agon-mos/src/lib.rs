@@ -8,7 +8,7 @@
 //! pub extern "C" fn main() -> isize { 0 }
 //! ```
 //!
-//! (`isize` is the width of C `int`, 24 bits.) AgDev's startup code calls it; the return
+//! (`isize` is the width of C `int`, 24 bits.) AgonDev's startup code calls it; the return
 //! value is the MOS error code.
 
 #![no_std]
@@ -89,7 +89,7 @@ macro_rules! println {
     }};
 }
 
-/// The heap: AgDev's `malloc`/`realloc`/`free` from `libagon.a`, so Rust and C code share
+/// The heap: AgonDev's `malloc`/`realloc`/`free` from `libagon.a`, so Rust and C code share
 /// one allocator. The heap starts after `.bss` and grows towards the stack; it stops
 /// [`stack_reserve`] bytes (4 KiB unless changed) short of the stack pointer
 /// (`asm/heap.s`), and allocations beyond that fail.

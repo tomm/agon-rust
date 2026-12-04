@@ -1,6 +1,6 @@
 # Source this to build Agon programs:  . tools/env.sh
 #
-# Puts the AgDev eZ80 binutils on PATH (rustc's external assembler and linker), selects the
+# Puts the AgonDev eZ80 binutils on PATH (rustc's external assembler and linker), selects the
 # stage1 rustc built in ../rust, and lets the bootstrap's stage0 (beta) cargo use -Z flags.
 
 _agon_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

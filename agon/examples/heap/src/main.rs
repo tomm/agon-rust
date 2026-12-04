@@ -1,5 +1,5 @@
 //! Heap allocation (`alloc`: `Box`, `Vec`, `String`, collections, `Rc`) through agon-mos's
-//! global allocator (AgDev's malloc). Every check prints `ok` or `FAIL`; `black_box` keeps
+//! global allocator (AgonDev's malloc). Every check prints `ok` or `FAIL`; `black_box` keeps
 //! the work at run time.
 
 #![no_std]

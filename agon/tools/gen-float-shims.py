@@ -20,7 +20,7 @@ only branches on Z and S afterwards.
 
 Everything libagon.a has is replaced as well. Its f32 arithmetic is not
 IEEE-exact (__fadd/__fsub round wrongly, -0.0 is lost, and __fcmp finds 0.0
-and -0.0 unequal; see tools/test-libcalls), and AgDev's `double` is 32 bits:
+and -0.0 unequal; see tools/test-libcalls), and AgonDev's `double` is 32 bits:
 libagon defines __dtol, __ltod, ... as aliases of the f32 routines, in the
 same objects as __ftol, __ltof, ....
 """

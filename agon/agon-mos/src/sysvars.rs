@@ -1,7 +1,7 @@
 //! MOS system variables (`mos_sysvars`): timer, keyboard, cursor, screen, RTC and mouse
 //! state, updated by MOS's interrupt handlers.
 
-/// MOS's system variable block, as laid out by MOS (`sysvar_*` in AgDev's `mos.inc`).
+/// MOS's system variable block, as laid out by MOS (`sysvar_*` in AgonDev's `mos.inc`).
 #[repr(C, packed)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SysVars {

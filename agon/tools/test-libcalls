@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the generated libcall test program (tools/gen-libcall-tests.py)
-# against agon-mos/asm/libcalls.s and float.s and AgDev's libagon.a, linked the way
+# against agon-mos/asm/libcalls.s and float.s and AgonDev's libagon.a, linked the way
 # ez80-agon-mos programs are, and run it in the Agon CLI emulator. Prints
 # "DONE <n>" when finished; any "F<k>:<helper>" before it is a failing test.
 set -euo pipefail

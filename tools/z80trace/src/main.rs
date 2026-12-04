@@ -5,7 +5,7 @@
 //! stderr; with `trace`, every instruction and the registers go to stdout.
 //! ADL-mode (header byte 0x44 = 1) programs are called with CALL.LIL; `entry`
 //! (hex address) calls that instead of the load address, e.g. `_main` to skip
-//! AgDev's startup code, which waits for VDP replies this tool cannot give.
+//! AgonDev's startup code, which waits for VDP replies this tool cannot give.
 use ez80::*;
 
 struct Mem(Vec<u8>);

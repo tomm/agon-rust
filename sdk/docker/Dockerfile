@@ -8,8 +8,8 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
         xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
-# AgDev, assembled in /opt/agondev: libagon.a and linker.conf from an AgDev release, and
-# GNU Binutils for z80-none-elf built here, named ez80-none-elf-* as in AgDev (the
+# AgonDev, assembled in /opt/agondev: libagon.a and linker.conf from an AgonDev release, and
+# GNU Binutils for z80-none-elf built here, named ez80-none-elf-* as in AgonDev (the
 # release's own binutils need glibc 2.38).
 ARG AGONDEV=v0.21
 ARG AGONDEV_SHA256=9996317f9ffe5c418888e632c500044bce5264a5763fc5844dbae9438fdd8818

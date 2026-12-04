@@ -2,7 +2,7 @@
 
 A `no_std` Rust toolchain for Agon MOS programs, for x86-64 Linux. The target is
 `ez80-agon-mos`: the eZ80 in ADL mode, with 24-bit `usize` and pointers and a flat address
-space (programs load at `0x040000` and have up to 448 KiB). Programs use AgDev's startup
+space (programs load at `0x040000` and have up to 448 KiB). Programs use AgonDev's startup
 code and `libagon.a` (its C library can be called too).
 
 You get `core` and `alloc` (no `std`), `core::fmt` printing, a heap (`Box`, `Vec`,
@@ -16,7 +16,7 @@ and inline assembly (`asm!`).
 | --- | --- |
 | `env.sh` | source this: puts the toolchain on `PATH` and sets `RUSTC`, `AGONDEV`, `RUSTC_BOOTSTRAP` |
 | `toolchain/` | `rustc` (built against CE-Programming's eZ80 LLVM fork), `cargo`, host `std` for build scripts, the `core`/`compiler_builtins` sources that `-Zbuild-std` compiles |
-| `agondev/` | the parts of [AgDev](https://github.com/pcawte/AgDev) used: GNU binutils for `ez80-none-elf` (assembler, linker, `objcopy`, …), `libagon.a` and `linker.conf` (startup code, C library). Missing if the tarball was made with `--no-agondev`: then install AgDev and set `AGONDEV` |
+| `agondev/` | the parts of [AgonDev](https://github.com/AgonPlatform/agondev) used: GNU binutils for `ez80-none-elf` (assembler, linker, `objcopy`, …), `libagon.a` and `linker.conf` (startup code, C library). Missing if the tarball was made with `--no-agondev`: then install AgonDev and set `AGONDEV` |
 | `agon-mos/` | runtime crate every program depends on: startup/exit, MOS calls, `print!`/`println!`, panic handler, global allocator, files and directories (`fs`, `io`, `env`), the runtime helpers the compiler calls |
 | `bin/agon-rust-new` | creates a new project |
 | `bin/agon-rust-run` | cargo runner: turns the linked ELF into a MOS `.bin` and runs it in fab-agon-emulator, or headless with `AGON_EMULATOR=agon-cli-emulator` (`AGON_SDCARD_IMG=1`: on a FAT SD card image; see Files) |
@@ -99,7 +99,7 @@ handler, a heap and file access. For anything else, call MOS with inline assembl
 
 ### Heap
 
-`agon_mos` sets up a global allocator (AgDev's `malloc`/`free`, shared with C code), so
+`agon_mos` sets up a global allocator (AgonDev's `malloc`/`free`, shared with C code), so
 heap types work after `extern crate alloc;`:
 
 ```rust
@@ -171,7 +171,7 @@ Register classes for `asm!`: `reg` (`a b c d e h l`, 8-bit), `reg_pair` (`bc de 
 `u16`, or `usize`/pointers, the full 24-bit register), `reg_index` (`iy`); `ix` is the
 frame pointer. Flags are clobbered unless `options(preserves_flags)`. See `examples/asm`.
 
-C functions (e.g. AgDev's C library) can be called with `extern "C"`;
+C functions (e.g. AgonDev's C library) can be called with `extern "C"`;
 `core::ffi::c_int` is 24 bits (an alias of `isize`), `c_long` 32. Output goes to
 `target/ez80-agon-mos/<profile>/`.
 

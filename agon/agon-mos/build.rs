@@ -1,5 +1,5 @@
 //! Builds the runtime for `ez80-agon-mos`: assembles the MOS API wrappers and the runtime
-//! helpers that AgDev's `libagon.a` lacks or gets wrong, and puts AgDev's `lib` (`libagon.a`:
+//! helpers that AgonDev's `libagon.a` lacks or gets wrong, and puts AgonDev's `lib` (`libagon.a`:
 //! startup code, `exit`, runtime helpers, libc) and `config` (`linker.conf`) directories on
 //! the link search path.
 

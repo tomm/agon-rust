@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generate an ADL-mode (ez80-agon-mos) test program for the runtime helpers the
-eZ80 LLVM backend calls: agon-mos/asm/libcalls.s and float.s plus AgDev's
+eZ80 LLVM backend calls: agon-mos/asm/libcalls.s and float.s plus AgonDev's
 libagon.a.
 
 Each test fills every register with a sentinel, loads the inputs into the
@@ -13,7 +13,7 @@ preserve everything but their result (flags excepted). On a mismatch it prints
 With a file argument, also writes the expected register states there as JSON
 (for tools/test-libcalls to explain failures).
 
-Prints the assembly (a `_main` called by AgDev's startup code) on stdout.
+Prints the assembly (a `_main` called by AgonDev's startup code) on stdout.
 """
 import random
 

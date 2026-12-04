@@ -97,7 +97,7 @@ fn split_pair(s: &str) -> (&str, &str) {
 }
 
 #[inline(never)]
-/// Calls into AgDev's C library: C `int` is 24 bits, `long` 32.
+/// Calls into AgonDev's C library: C `int` is 24 bits, `long` 32.
 fn c_ffi() {
     use core::ffi::{c_char, c_int, c_long};
 

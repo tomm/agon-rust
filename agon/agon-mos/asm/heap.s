@@ -1,6 +1,6 @@
-; Heap growth for AgDev's malloc (libagon.a's malloc.c.o calls _sbrk).
+; Heap growth for AgonDev's malloc (libagon.a's malloc.c.o calls _sbrk).
 ;
-; AgDev's linker.conf puts the heap between the end of .bss (___heapbot) and
+; AgonDev's linker.conf puts the heap between the end of .bss (___heapbot) and
 ; ___heaptop, which is also where the stack starts (__stack): heap and stack
 ; grow towards each other. libagon.a's sbrk only checks against ___heaptop, so
 ; a growing heap was handed memory in use by the stack. This one also refuses
@@ -56,7 +56,7 @@ _sbrk:
 _agon_stack_reserve:
 	.d24	4096
 
-	; The break. Same name as libagon.a's, because AgDev's crt0 resets it to
+	; The break. Same name as libagon.a's, because AgonDev's crt0 resets it to
 	; ___heapbot at startup.
 	.section .data.sbrkbase,"aw",@progbits
 	.global	__sbrkbase

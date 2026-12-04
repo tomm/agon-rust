@@ -22,7 +22,7 @@ README inside the tarball).
 One command builds the whole toolchain in a Debian 12 container and packages it:
 
 ```sh
-git -c protocol.file.allow=always submodule update --init   # once, see step 1 below
+git submodule update --init   # once, see step 1 below
 sdk/docker-dist
 ```
 
@@ -54,13 +54,16 @@ the repository root.
 ### 1. Submodules
 
 ```sh
-git -c protocol.file.allow=always submodule update --init
+git submodule update --init
 ```
 
 Not `--recursive`: rust's own submodules are fetched by its bootstrap as needed. The
-submodule URLs in `.gitmodules` are local paths on the original machine; in another clone,
-point them at wherever the `agon` and `ce-z80` branches are published
-(`git submodule set-url rust <url>`, likewise `llvm-compiler-ez80`) first.
+submodules are the `agon` branch of
+[tomm/rust](https://github.com/tomm/rust/tree/agon) and the `ce-z80` branch of
+[tomm/llvm-project](https://github.com/tomm/llvm-project/tree/ce-z80), with SSH URLs
+(`git@github.com:…`); without a GitHub SSH key, switch them to HTTPS first:
+`git config submodule.rust.url https://github.com/tomm/rust.git`, likewise
+`llvm-compiler-ez80` (`https://github.com/tomm/llvm-project.git`).
 
 ### 2. AgDev
 

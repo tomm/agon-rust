@@ -34,6 +34,7 @@ unsafe extern "C" {
     fn agon_mos_sd_writeblocks(addr: *const SdAddr, buf: *const u8, count: usize) -> u8;
 
     fn agon_mos_pollkeyboardevent(_unused: usize, buf: *mut KeyEvent) -> u8;
+    fn agon_mos_getkbmap() -> *const [u8; 16];
     fn agon_mos_setresetvector(handler: *const (), rst: u8, previous: *mut *const ()) -> u8;
     fn agon_mos_uart0_async_send(data: *const u8, len: usize) -> u8;
 
@@ -204,6 +205,14 @@ pub unsafe fn set_kb_vector(handler: Option<extern "C" fn(&KeyEvent)>) {
 pub fn poll_keyboard_event() -> Option<KeyEvent> {
     let mut event = KeyEvent { ascii: 0, modifiers: 0, vkey: 0, down: 0 };
     if unsafe { agon_mos_pollkeyboardevent(0, &mut event) } == 1 { Some(event) } else { None }
+}
+
+/// MOS's keyboard map (`mos_getkbmap`), read now: 16 bytes with one bit per key, set while
+/// the key is down. Which bit is which key is tabled in AgonDev's `agon/vdp.h` (above
+/// `vdp_getKeyMap`); e.g. bit 1 of byte 0x0C is Z, bit 2 is space.
+pub fn kb_map() -> [u8; 16] {
+    // MOS updates it from interrupts: read it with a volatile read.
+    unsafe { core::ptr::read_volatile(agon_mos_getkbmap()) }
 }
 
 /// Sets the handler of restart `rst` (0x08, 0x10, ..., 0x38: what `rst.lil rst` jumps to)

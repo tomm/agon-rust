@@ -131,11 +131,11 @@ fi
 echo "make-dist: runtime, examples, tools" >&2
 copy_tracked "$root/agon" agon-rs "$d"
 mkdir -p "$d/examples"
-for ex in hello smoke floats asm heap files mos; do
+for ex in hello smoke floats asm heap files mos vdp; do
     copy_tracked "$root/agon/examples" "$ex" "$d/examples"
 done
 # The examples workspace: agon/'s profiles, with the examples as members.
-sed -e 's|^members = .*|members = ["hello", "smoke", "floats", "asm", "heap", "files", "mos"]|' \
+sed -e 's|^members = .*|members = ["hello", "smoke", "floats", "asm", "heap", "files", "mos", "vdp"]|' \
     "$root/agon/Cargo.toml" > "$d/examples/Cargo.toml"
 # The template's cargo config and toolchain file serve the examples too.
 copy_tracked "$sdk" template "$d"

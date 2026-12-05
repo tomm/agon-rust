@@ -54,3 +54,10 @@ version = "0.1.0"
 dependencies = [
  "agon",
 ]
+
+[[package]]
+name = "vdp"
+version = "0.1.0"
+dependencies = [
+ "agon",
+]

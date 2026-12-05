@@ -23,6 +23,7 @@ pub mod io;
 pub mod mos;
 mod path;
 mod sysvars;
+pub mod vdp;
 
 pub use sysvars::{SysVars, sysvars, sysvars_ptr};
 

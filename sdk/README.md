@@ -20,7 +20,7 @@ and inline assembly (`asm!`).
 | `agon-rs/` | the `agon` crate, the runtime every program depends on: startup/exit, MOS calls, `print!`/`println!`, panic handler, global allocator, files and directories (`fs`, `io`, `env`), the runtime helpers the compiler calls |
 | `bin/agon-rust-new` | creates a new project |
 | `bin/agon-rust-run` | cargo runner: turns the linked ELF into a MOS `.bin` and runs it in fab-agon-emulator, or headless with `AGON_EMULATOR=agon-cli-emulator` (`AGON_SDCARD_IMG=1`: on a FAT SD card image; see Files) |
-| `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`), `files` (`agon::fs`), `mos` (`agon::mos`) |
+| `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`), `files` (`agon::fs`), `mos` (`agon::mos`), `vdp` (`agon::vdp`: graphics, sprites, sound; needs fab-agon-emulator or an Agon) |
 | `VERSION` | the git commits this was built from |
 
 ## Requirements
@@ -144,7 +144,9 @@ pub extern "C" fn main() -> isize {
 `exit`, `sysvars()` (MOS system variables: timer, keyboard, screen, mouse), a panic
 handler, a heap, file access, and in `agon::mos` other MOS API calls: error messages,
 `oscli`, the real-time clock, interrupt, keyboard and restart vectors, keyboard events,
-interrupt-driven sends to the VDP, UART1, I2C and raw SD card blocks. For anything else, call MOS with inline assembly (below).
+interrupt-driven sends to the VDP, UART1, I2C and raw SD card blocks, and in `agon::vdp`
+the VDP's commands: text and graphics colours, screen modes, drawing, bitmaps and sprites,
+buffers, sound, fonts and the mouse, as in AgonDev's `agon/vdp.h`. For anything else, call MOS with inline assembly (below).
 
 ### Heap
 

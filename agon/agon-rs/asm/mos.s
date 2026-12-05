@@ -161,6 +161,18 @@ _agon_mos_sysvars:
 	pop	ix
 	ret
 
+	; uint8_t *agon_mos_getkbmap(void): MOS returns the pointer in IX.
+	.section .text.agon_mos_getkbmap,"ax",@progbits
+	.global	_agon_mos_getkbmap
+_agon_mos_getkbmap:
+	push	ix
+	ld	a, 0x1E
+	rst.lil	0x08
+	push	ix
+	pop	hl
+	pop	ix
+	ret
+
 	; ---- Other MOS calls (agon::mos) ------------------------------------
 	;
 	; Through agon_mos_call (HL, DE, BC = the first three arguments), each in

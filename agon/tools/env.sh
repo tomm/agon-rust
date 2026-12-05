@@ -1,7 +1,8 @@
 # Source this to build Agon programs:  . tools/env.sh
 #
-# Puts the AgonDev eZ80 binutils on PATH (rustc's external assembler and linker), selects the
-# stage1 rustc built in ../rust, and lets the bootstrap's stage0 (beta) cargo use -Z flags.
+# Puts the AgonDev eZ80 binutils on PATH (rustc's external assembler and linker), and selects
+# the stage1 rustc built in ../rust (its sysroot has the target's core/alloc) and the
+# bootstrap's stage0 cargo.
 
 _agon_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
@@ -10,7 +11,6 @@ export PATH="$AGONDEV/bin:$PATH"
 
 export RUSTC="$_agon_root/rust/build/host/stage1/bin/rustc"
 export CARGO_BIN="$_agon_root/rust/build/x86_64-unknown-linux-gnu/stage0/bin/cargo"
-export RUSTC_BOOTSTRAP=1
 alias cargo-agon='"$CARGO_BIN"'
 
 # tools/agon-rust-run starts fab-agon-emulator; with AGON_EMULATOR=agon-cli-emulator it runs

@@ -14,8 +14,8 @@ and inline assembly (`asm!`).
 
 | Path | What |
 | --- | --- |
-| `env.sh` | source this: puts the toolchain on `PATH` and sets `RUSTC`, `AGONDEV`, `RUSTC_BOOTSTRAP` |
-| `toolchain/` | `rustc` (built against CE-Programming's eZ80 LLVM fork), `cargo`, host `std` for build scripts, the `core`/`compiler_builtins` sources that `-Zbuild-std` compiles |
+| `env.sh` | source this: puts the toolchain, AgonDev's binutils and `bin/` on `PATH`, sets `AGONDEV`, and registers the toolchain with rustup as `agon-rust` |
+| `toolchain/` | `rustc` (built against CE-Programming's eZ80 LLVM fork) with `core`, `alloc` and `compiler_builtins` prebuilt for `ez80-agon-mos`, `cargo`, `rust-analyzer`, host `std` for build scripts, the library sources (for rust-analyzer) |
 | `agondev/` | the parts of [AgonDev](https://github.com/AgonPlatform/agondev) used: GNU binutils for `ez80-none-elf` (assembler, linker, `objcopy`, …), `libagon.a` and `linker.conf` (startup code, C library). Missing if the tarball was made with `--no-agondev`: then install AgonDev and set `AGONDEV` |
 | `agon-mos/` | runtime crate every program depends on: startup/exit, MOS calls, `print!`/`println!`, panic handler, global allocator, files and directories (`fs`, `io`, `env`), the runtime helpers the compiler calls |
 | `bin/agon-rust-new` | creates a new project |
@@ -32,6 +32,36 @@ and inline assembly (`asm!`).
   `agon-cli-emulator` and its MOS firmware (`mos_platform.bin`).
 
 The toolchain can live anywhere; `env.sh` finds it relative to itself.
+
+## Projects
+
+`agon-rust-new` makes a project with:
+
+* `Cargo.toml`: the `agon-mos` dependency (a path into this toolchain) and small-code
+  profiles (`opt-level = "z"`, `lto = true`; `debug = false` for `dev`, as the eZ80 assembler
+  can't take debug info).
+* `.cargo/config.toml`: `ez80-agon-mos` as the default target, and `agon-rust-run` as the
+  runner for `cargo run`.
+* `rust-toolchain.toml`: selects the `agon-rust` toolchain where rustup is used (see
+  "rustup and editors").
+
+The target's link settings (AgonDev's `linker.conf` and `libagon.a`, the memory layout) are
+built into the target, and its `core`/`alloc` come prebuilt, so nothing else is needed.
+
+### rustup and editors
+
+If rustup is installed, `env.sh` registers `toolchain/` with it as `agon-rust` (`rustup
+toolchain link agon-rust …/toolchain`), unless an `agon-rust` that still exists is
+registered already: then it says how to switch. In a project, whose `rust-toolchain.toml`
+names `agon-rust`, rustup's `cargo`, `rustc` and `rust-analyzer` are then this toolchain's,
+even in a shell that hasn't sourced `env.sh`.
+
+That is what editors need: have the editor start `rust-analyzer` from `PATH`, which is
+rustup's (e.g. `"rust-analyzer.server.path": "rust-analyzer"`, not a bundled or downloaded
+one), and in a project it runs this toolchain's, which knows the 24-bit target (a stock one
+panics on it), with this toolchain's sysroot.
+Building and running still need `env.sh`: `agon-mos`'s build script runs AgonDev's
+assembler, rustc its linker, and `cargo run` `agon-rust-run`.
 
 ## Quick start
 
@@ -68,7 +98,7 @@ emulator's `agon-cli-emulator`:
 
 ```sh
 $ AGON_EMULATOR=agon-cli-emulator cargo run --release
-agon-rust-run: target/ez80-agon-mos/release/mygame.bin (4211 bytes)
+agon-rust-run: target/ez80-agon-mos/release/mygame.bin (1971 bytes)
 Hello from Rust on the Agon!
 ```
 
@@ -116,8 +146,9 @@ The heap is the RAM between the program's data and the stack (about 448 KiB minu
 program), less a reserve kept free below the stack pointer: 4 KiB by default. A program
 that needs more stack calls `agon_mos::set_stack_reserve(bytes)` at the start of `main`,
 before allocating (the heap never gives back memory it already took). The top of RAM, where
-the stack starts, is `RAM_START + RAM_SIZE` in `.cargo/config.toml`; lower `RAM_SIZE` to
-keep memory above the program's stack for other uses. When it runs out, `try_reserve`
+the stack starts, is `RAM_START + RAM_SIZE` (0x40000 + 0x70000, set by the target); to keep
+memory above the program's stack for other uses, lower `RAM_SIZE` in `.cargo/config.toml`:
+`[target.ez80-agon-mos] rustflags = ["-C", "link-arg=--defsym=RAM_SIZE=0x60000"]`. When it runs out, `try_reserve`
 returns an error and other allocations panic ("memory allocation of N bytes failed").
 To use your own allocator, depend on `agon-mos` with `default-features = false,
 features = ["panic-handler"]`.
@@ -178,21 +209,18 @@ C functions (e.g. AgonDev's C library) can be called with `extern "C"`;
 
 ### Profiles
 
-New projects use `opt-level = "z"`, `lto = true` and `panic = "abort"` for both `dev`
-and `release`. Release builds also use one codegen unit. Dev builds keep debug
-assertions and overflow checks, which make programs much bigger.
+New projects use `opt-level = "z"` and `lto = true` for both `dev` and `release`; the
+target panics with `abort` and uses one codegen unit. Dev builds keep debug assertions and
+overflow checks, which make programs much bigger. Keep `debug = false`: the eZ80 assembler
+rejects the directives debug info needs.
 
 ## Things to know
 
-* The toolchain is a nightly-style compiler; `env.sh` sets `RUSTC_BOOTSTRAP=1` so that
-  `-Zbuild-std` works. It also puts this `cargo` first on
-  `PATH`; in another shell your normal Rust toolchain is unaffected.
-* `core`, `alloc` and `compiler_builtins` are compiled from source for each project on its first
-  build (`-Zbuild-std`, configured in `.cargo/config.toml`); that takes a minute. The
-  first build may also need network access to fetch the crate index for the standard
-  library's dependencies.
+* The toolchain is a nightly-style compiler: `#![feature(...)]` works. `env.sh` puts this
+  `cargo` first on `PATH`; in another shell your normal Rust toolchain is unaffected (and
+  outside Agon projects, rustup's default toolchain is still used).
 * No `std`, threads or atomics.
 * Programs must not be put in the same cargo workspace as crates for other targets: the
-  config applies `-Zbuild-std` to everything.
+  config makes `ez80-agon-mos` the target of everything.
 * After replacing the toolchain with a newer build, run `cargo clean`: cargo does not
   always notice a changed compiler with the same version number.

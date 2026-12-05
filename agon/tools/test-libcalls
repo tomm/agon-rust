@@ -10,11 +10,10 @@ agondev="${AGONDEV:-$HOME/.local/agondev}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 python3 -I "$here/gen-libcall-tests.py" "$work/expect.json" > "$work/tests.s"
-# The float helpers call compiler_builtins' soft-float routines: use the rlib of
-# the last ez80-agon-mos build (build one first, e.g. `cargo build -p hello
-# --release --target ez80-agon-mos`).
-cb="$(ls -t "$here"/../target/ez80-agon-mos/*/build/compiler_builtins/*/out/libcompiler_builtins-*.rlib 2>/dev/null | head -1)"
-[ -n "$cb" ] || { echo "no compiler_builtins rlib: build an ez80-agon-mos program first" >&2; exit 1; }
+# The float helpers call compiler_builtins' soft-float routines: use the target's prebuilt
+# rlib in rustc's sysroot.
+cb="$(ls "$("${RUSTC:-rustc}" --print sysroot)"/lib/rustlib/ez80-agon-mos/lib/libcompiler_builtins-*.rlib 2>/dev/null | head -1)"
+[ -n "$cb" ] || { echo "no compiler_builtins rlib for ez80-agon-mos in the sysroot of ${RUSTC:-rustc}" >&2; exit 1; }
 for f in "$rt"/asm/libcalls.s "$rt"/asm/float.s "$work/tests.s"; do
     ez80-none-elf-as -march=ez80+full -o "$work/$(basename "$f" .s).o" "$f"
 done

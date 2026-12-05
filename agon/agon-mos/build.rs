@@ -43,8 +43,8 @@ fn main() {
     println!("cargo:rerun-if-env-changed=AGONDEV");
     println!("cargo:rustc-link-search=native={}", agondev.join("lib").display());
     println!("cargo:rustc-link-search=native={}", agondev.join("config").display());
-    // libagon.a itself is linked by `-C link-arg=-lagon` in .cargo/config.toml, which puts
-    // it at the end of the link line: after our runtime archive, whose helpers must take
-    // precedence over libagon.a's (see asm/libcalls.s and asm/float.s), and after
-    // compiler_builtins, which also calls its helpers.
+    // The ez80-agon-mos target links libagon.a itself (`-lagon` at the end of the link line:
+    // after our runtime archive, whose helpers must take precedence over libagon.a's, see
+    // asm/libcalls.s and asm/float.s, and after compiler_builtins, which also calls its
+    // helpers) and uses linker.conf (`-Tlinker.conf`); these search paths let ld find them.
 }

@@ -100,21 +100,24 @@ ln -s ../config/rust-bootstrap.toml rust/bootstrap.toml
 
 `config/rust-bootstrap.toml` gives the absolute path of
 `llvm-compiler-ez80/install/bin/llvm-config` (`[target.x86_64-unknown-linux-gnu]
-llvm-config`); in a clone at another path, edit it to match. Then:
+llvm-config`); in a clone at another path, edit it to match. Then, with AgonDev's
+binutils on `PATH`:
 
 ```sh
 cd rust
-./x build --stage 1 compiler/rustc library src/tools/rust-analyzer/crates/proc-macro-srv-cli
+PATH="${AGONDEV:-$HOME/.local/agondev}/bin:$PATH" \
+  ./x build --stage 1 compiler/rustc library src/tools/rust-analyzer/crates/proc-macro-srv-cli
 cd ..
 ```
 
-This builds the stage 1 rustc (`rust/build/host/stage1`) and the host standard library that
-cargo needs for build scripts. The target's own `core`/`alloc` are compiled by each project
-(`-Zbuild-std`). The last path is rust-analyzer's proc-macro server
+This builds the stage 1 rustc (`rust/build/host/stage1`), the host standard library that
+cargo needs for build scripts, and the target's `core`, `alloc` and `compiler_builtins`
+(`library` builds every target in `build.target`; rustc assembles the target's with
+AgonDev's `ez80-none-elf-as`). The last path is rust-analyzer's proc-macro server
 (`stage1/libexec/rust-analyzer-proc-macro-srv`). Editors use it to expand proc macros, and it
 has to match this rustc. `sdk/make-dist` puts it in the tarball. Keep all three paths in one
 `./x build` invocation: each invocation recreates the stage1 sysroot with only what it built,
-so building the server on its own removes the host std, and the reverse.
+so building the server on its own removes the standard libraries, and the reverse.
 
 Editors also need a rust-analyzer built from these sources. A stock one panics on
 `ez80-agon-mos` (`ptr_sized_integer: unknown pointer bit size 24`), because its `rustc_abi`
@@ -147,8 +150,7 @@ tools/test-libcalls                 # runtime helper tests, headless; prints "DO
 `$CARGO_BIN build` only builds (`target/ez80-agon-mos/release/hello.elf`); `run` also
 makes the MOS executable (`hello.bin` next to it).
 
-The first build compiles `core`, `alloc` and `compiler_builtins` for the target (about a
-minute). `agon/README.md` lists the examples and tools.
+`agon/README.md` lists the examples and tools.
 
 ### 6. Package it
 
@@ -170,8 +172,8 @@ older distributions, use `sdk/docker-dist` (see "Building the tarball in docker"
 * LLVM: rebuild with `tools/venv/bin/ninja -C llvm-compiler-ez80/build install`, then
   `touch llvm-compiler-ez80/install/bin/llvm-config` so that rust's bootstrap relinks
   rustc, and rebuild rustc (step 4).
-* rustc or `rust/library`: rebuild rustc, then `rm -rf agon/target` (and `cargo clean` in
-  other projects): cargo does not notice a rebuilt compiler with the same version, and does
-  not always rebuild `core` for `-Zbuild-std`.
+* rustc or `rust/library`: rebuild rustc (step 4, which also rebuilds the target's
+  `core`/`alloc`), then `rm -rf agon/target` (and `cargo clean` in other projects): cargo
+  does not notice a rebuilt compiler with the same version.
 * Commit inside each submodule on its branch (`agon`, `ce-z80`), then commit the submodule
   pointers in this repository.

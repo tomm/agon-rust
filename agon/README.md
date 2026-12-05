@@ -42,16 +42,21 @@ fab-agon-emulator's `fab-agon-emulator` and `agon-cli-emulator` on `PATH` (`AGON
   `external_assembler` target option: rustc emits assembly (`-z80-gas-style`) and runs
   `ez80-none-elf-as -march=ez80+full` to make each `.o`. Linking uses `ez80-none-elf-ld`
   with AgonDev's `linker.conf`; `libagon.a` is last on the link line, so `agon-mos`'s
-  helpers and `compiler_builtins` take precedence over its definitions.
-* `core`, `alloc` and `compiler_builtins` are built with `-Zbuild-std` (see
-  `.cargo/config.toml`).
+  helpers and `compiler_builtins` take precedence over its definitions. The target spec
+  passes these link arguments (and the memory layout, below), and `agon-mos`'s build script
+  puts AgonDev's `lib` and `config` directories on the search path, so programs need no
+  `rustflags`.
+* `core`, `alloc` and `compiler_builtins` are prebuilt in rustc's sysroot, like a rustup
+  target: `../config/rust-bootstrap.toml` lists `ez80-agon-mos` in `build.target`
+  (`no-std`, so bootstrap enables `compiler-builtins-mem`). Std is built without debug
+  info, which AgonDev's assembler can't take (programs need `debug = false` too).
 * The backend calls CE-style runtime helpers (`__smulu`, `__ladd`, `__lcmpu`, `__lldivu`,
   `__frameset`, …) with register-based conventions. Most come from `libagon.a`;
   `agon-mos/asm/libcalls.s` adds the ones it lacks or gets wrong. 128-bit helpers
   (`__udivti3`, …) come from `compiler_builtins`.
 * AgonDev's startup code reaches its exit path (`.fini`) by falling through from
-  `call _main`, so `.cargo/config.toml` passes `--undefined=_exit` to keep `--gc-sections`
-  from dropping it.
+  `call _main`, so the target passes `--undefined=_exit` to keep `--gc-sections` from
+  dropping it.
 
 ## Heap (`alloc`)
 
@@ -66,7 +71,8 @@ The heap runs from the end of `.bss` up towards the stack (AgonDev's `linker.con
 `___heaptop`, so the heap could grow over the live stack; `agon-mos/asm/heap.s` replaces it
 with one that also keeps a reserve below the current SP free: 4 KiB, or what
 `agon_mos::set_stack_reserve` sets (it is read whenever the heap grows). The top of RAM
-(`___heaptop` and the initial SP) is `RAM_START + RAM_SIZE`, set in `.cargo/config.toml`.
+(`___heaptop` and the initial SP) is `RAM_START + RAM_SIZE`, set by the target spec (a
+program can override them with `-C link-arg=--defsym=RAM_SIZE=…`).
 An allocation that does not fit then fails: `try_reserve` returns an error, and an infallible allocation panics with
 "memory allocation of N bytes failed".
 
@@ -130,13 +136,13 @@ zeros) and answers I2C with "bus error".
 
 See `../README.md`: submodules, AgonDev, LLVM, rustc, trying it out and packaging, plus what to
 rebuild after changing LLVM, rustc or `../rust/library`. In short: after a rustc rebuild,
-`rm -rf target` here (cargo does not notice a rebuilt rustc of the same version, and does
-not always rebuild `core` for `-Zbuild-std`).
+`rm -rf target` here (cargo does not notice a rebuilt rustc of the same version).
 
 ## Changes made
 
 **rustc** (`../rust`, branch `agon`):
-* `Arch::Ez80` and the `ez80-agon-mos` target spec; the Z80 backend registered in
+* `Arch::Ez80` and the `ez80-agon-mos` target spec (with AgonDev's link arguments: memory
+  layout, `--undefined=_exit`, `-Tlinker.conf`, `-lagon` last); the Z80 backend registered in
   `rustc_llvm`; the `external_assembler` target option; octal escapes for `"` and `\` in
   embedded bitcode (the GNU assembler rejects `\"`); f16/f128 disabled.
 * `Integer::I24` (only ever the pointer-sized integer; there is no surface `i24`) and a
@@ -146,6 +152,9 @@ not always rebuild `core` for `-Zbuild-std`).
 * Inline assembly (`asm/z80.rs`, an `I24` asm type for `usize`/pointers), stable on this
   target; see "Inline assembly" below.
 * The allocator shim (`__rust_alloc` etc.) accepts a 24-bit `usize`.
+* bootstrap: cc-rs rejects the eZ80 architecture, so for `ez80-*` targets bootstrap
+  records the host's C compiler (nothing builds C for the target) and can build its
+  library.
 
 **core / compiler_builtins**:
 * `usize`/`isize` impls with `ActualT = usize` (no 24-bit primitive to delegate to),

@@ -1,0 +1,6 @@
+[build]
+target = "ez80-agon-mos"
+
+[target.ez80-agon-mos]
+# `cargo run`: makes the MOS .bin and runs it in fab-agon-emulator.
+runner = "agon-rust-run"

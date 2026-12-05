@@ -1,0 +1,3 @@
+# The agon-rust toolchain, as registered with rustup by its env.sh.
+[toolchain]
+channel = "agon-rust"

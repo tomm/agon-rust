@@ -6,15 +6,13 @@ edition = "2024"
 [dependencies]
 agon-mos = { path = "@AGON_MOS@" }
 
-# Small code: core::fmt and compiler_builtins are large without LTO.
+# Small code: without LTO, core::fmt makes even small programs large. No debug info: the
+# eZ80 assembler can't take it.
 [profile.dev]
 opt-level = "z"
-panic = "abort"
-debug = false
 lto = true
+debug = false
 
 [profile.release]
 opt-level = "z"
-panic = "abort"
 lto = true
-codegen-units = 1

@@ -30,8 +30,10 @@ ninja -C "$bd/llvm" -n | grep -q '^ninja: no work to do' || changed=1
 ninja -C "$bd/llvm" install >/dev/null
 [[ $changed == 1 ]] && touch "$bd/llvm-install/bin/llvm-config"
 
-# rustc: the repository's bootstrap configuration, with this LLVM and build directory.
+# rustc: the repository's bootstrap configuration, with this LLVM and build directory. It
+# also builds ez80-agon-mos's core/alloc, which needs the image's eZ80 assembler.
 log "rustc"
+export PATH="$AGONDEV/bin:$PATH"
 (cd "$ROOT/rust" && ./x build -j "$jobs" --build-dir "$bd/rust" \
     --set "target.$host.llvm-config=$bd/llvm-install/bin/llvm-config" \
     --stage 1 compiler/rustc library src/tools/rust-analyzer/crates/proc-macro-srv-cli)

@@ -1,28 +1,10 @@
-# Build for the Agon Light (MOS, eZ80 in ADL mode) with the stage1 rustc from ../rust.
-# Expects ~/.local/agondev/bin (ez80-none-elf-as/ld) on PATH; see tools/env.sh.
+# Build for the Agon Light (MOS, eZ80 in ADL mode) with the stage1 rustc from ../rust; see
+# tools/env.sh. The target's link arguments (AgonDev's linker.conf and libagon.a) are part of
+# the target, and its core/alloc are prebuilt in the stage1 sysroot.
 
 [build]
 target = "ez80-agon-mos"
 
-[unstable]
-build-std = ["core", "alloc", "compiler_builtins"]
-build-std-features = ["compiler-builtins-mem"]
-
 [target.ez80-agon-mos]
-# Converts the linked ELF into a MOS .bin and runs it in the Agon CLI emulator.
+# Converts the linked ELF into a MOS .bin and runs it in fab-agon-emulator.
 runner = "tools/agon-rust-run"
-rustflags = [
-    # AgonDev's linker script and memory layout (agon-mos/build.rs adds its directory to the
-    # link search path); RAM_START/RAM_SIZE as in AgonDev's makefile.inc.
-    "-C", "link-arg=-Tlinker.conf",
-    "-C", "link-arg=--defsym=RAM_START=0x40000",
-    "-C", "link-arg=--defsym=RAM_SIZE=0x70000",
-    "-C", "link-arg=--defsym=_has_exit_handler=0",
-    # AgonDev's startup code reaches its exit path (.fini: ___exithl -> _exit -> __Exit, which
-    # restores SP/IY and returns to MOS with main's HL) by falling through from `call _main`.
-    # Nothing references it unless the program calls exit(), so --gc-sections would drop it.
-    "-C", "link-arg=--undefined=_exit",
-    "-C", "link-arg=--no-warn-rwx-segments",
-    # Last on the link line, so agon-mos's own helpers win and compiler_builtins can use it.
-    "-C", "link-arg=-lagon",
-]

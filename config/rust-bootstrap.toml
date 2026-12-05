@@ -6,8 +6,10 @@ change-id = "ignore"
 download-ci-llvm = false
 
 [build]
-# The target's core/compiler_builtins are built on demand with cargo -Zbuild-std.
-target = ["x86_64-unknown-linux-gnu"]
+# ez80-agon-mos gets a prebuilt core/alloc/compiler_builtins in the sysroot, like a rustup
+# target, so projects need no -Zbuild-std. Building it needs AgonDev's ez80-none-elf-as on
+# PATH (rustc runs it to make object files).
+target = ["x86_64-unknown-linux-gnu", "ez80-agon-mos"]
 docs = false
 extended = false
 
@@ -16,6 +18,9 @@ debug-assertions = false
 # Host std is only needed for build scripts; LLVM has assertions on, so a single
 # codegen unit takes ~20 minutes.
 codegen-units-std = 16
+# No debug info in std: AgonDev's assembler rejects the .cfi_*/.file directives that the Z80
+# backend emits with it (in ez80-agon-mos's core/alloc).
+debuginfo-level-std = 0
 download-rustc = false
 llvm-tools = false
 lld = false
@@ -23,3 +28,8 @@ deny-warnings = false
 
 [target.x86_64-unknown-linux-gnu]
 llvm-config = "/home/tom/src/rust-agon/llvm-compiler-ez80/install/bin/llvm-config"
+
+[target.ez80-agon-mos]
+no-std = true
+# rustc's own default (the target spec's); bootstrap would otherwise pass the C compiler.
+linker = "ez80-none-elf-ld"

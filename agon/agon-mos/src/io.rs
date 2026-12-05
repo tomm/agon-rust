@@ -159,8 +159,13 @@ fn mos_message(code: u8) -> Option<&'static str> {
         17 => "LFN working buffer could not be allocated",
         18 => "too many open files",
         19 => "invalid parameter",
+        20 => "invalid command",
+        21 => "invalid executable",
         22 => "out of memory",
         23 => "not implemented",
+        24 => "load overlaps system area",
+        25 => "bad string",
+        26 => "too deep",
         _ => return None,
     })
 }

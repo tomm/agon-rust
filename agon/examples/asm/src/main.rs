@@ -19,7 +19,7 @@ fn check(name: &str, ok: bool) {
     }
 }
 
-/// Prints a character with the MOS `putchar` call (RST 10h), A = the character.
+/// Prints a character with the MOS `putch` call (RST 10h), A = the character.
 fn putc(c: u8) {
     unsafe { asm!("rst.lil 0x10", in("a") c) };
 }
@@ -91,7 +91,7 @@ pub extern "C" fn main() -> isize {
     check("call via sym", r == 100);
 
     // MOS call through asm!
-    for &c in b"asm putchar ok\r\n" {
+    for &c in b"asm putch ok\r\n" {
         putc(c);
     }
 

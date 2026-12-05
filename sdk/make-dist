@@ -11,7 +11,7 @@
 #
 # --no-agondev  leave AgonDev out; users then need it installed (env.sh looks in $AGONDEV)
 # --test        unpack the tarball in a temporary directory and build programs with it
-#               (a new project from agon-rust-new, and the smoke, asm, heap and files
+#               (a new project from agon-rust-new, and the smoke, asm, heap, mos and files
 #               examples) in a clean environment (no ~/.cargo, minimal PATH); runs them
 #               too, headless, if AGON_EMULATOR is set (e.g. AGON_EMULATOR=agon-cli-emulator;
 #               files only with mkfs.fat and mcopy)
@@ -128,11 +128,11 @@ fi
 echo "make-dist: runtime, examples, tools" >&2
 copy_tracked "$root/agon" agon-mos "$d"
 mkdir -p "$d/examples"
-for ex in hello smoke floats asm heap files; do
+for ex in hello smoke floats asm heap files mos; do
     copy_tracked "$root/agon/examples" "$ex" "$d/examples"
 done
 # The examples workspace: agon/'s profiles, with the examples as members.
-sed -e 's|^members = .*|members = ["hello", "smoke", "floats", "asm", "heap", "files"]|' \
+sed -e 's|^members = .*|members = ["hello", "smoke", "floats", "asm", "heap", "files", "mos"]|' \
     "$root/agon/Cargo.toml" > "$d/examples/Cargo.toml"
 # Programs use agon/'s cargo config, with agon-rust-run found on PATH.
 mkdir -p "$d/examples/.cargo"
@@ -203,12 +203,15 @@ if [[ $run_test == 1 ]]; then
             expect "^0 failures" -p smoke --release
             expect "^0 failures" -p asm --release
             expect "^0 failures" -p heap --release
-            # Running files needs MOS'"'"'s own FatFs: an SD card image (mkfs.fat, mcopy).
+            # Running files needs MOS'"'"'s own FatFs, and mos'"'"'s raw SD card checks need
+            # blocks: an SD card image (mkfs.fat, mcopy).
             if [[ -z "${AGON_EMULATOR:-}" ]] ||
                 { command -v mkfs.fat >/dev/null && command -v mcopy >/dev/null; }; then
                 AGON_SDCARD_IMG=1 AGON_TIMEOUT=30 expect "^0 failures" -p files --release
+                AGON_SDCARD_IMG=1 AGON_TIMEOUT=20 expect "^0 failures" -p mos --release
             else
                 echo "make-dist: no mkfs.fat/mcopy: not running the files example" >&2
+                expect "^0 failures" -p mos --release
             fi
         '
     echo "make-dist: test passed" >&2

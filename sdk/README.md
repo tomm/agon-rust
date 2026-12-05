@@ -20,7 +20,7 @@ and inline assembly (`asm!`).
 | `agon-mos/` | runtime crate every program depends on: startup/exit, MOS calls, `print!`/`println!`, panic handler, global allocator, files and directories (`fs`, `io`, `env`), the runtime helpers the compiler calls |
 | `bin/agon-rust-new` | creates a new project |
 | `bin/agon-rust-run` | cargo runner: turns the linked ELF into a MOS `.bin` and runs it in fab-agon-emulator, or headless with `AGON_EMULATOR=agon-cli-emulator` (`AGON_SDCARD_IMG=1`: on a FAT SD card image; see Files) |
-| `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`), `files` (`agon_mos::fs`) |
+| `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`), `files` (`agon_mos::fs`), `mos` (`agon_mos::mos`) |
 | `VERSION` | the git commits this was built from |
 
 ## Requirements
@@ -92,10 +92,11 @@ pub extern "C" fn main() -> isize {
 }
 ```
 
-`agon_mos` provides `print!`/`println!` (VDU output), `putchar`, `write`, `getkey`,
+`agon_mos` provides `print!`/`println!` (VDU output), `putch`, `write`, `getkey`,
 `exit`, `sysvars()` (MOS system variables: timer, keyboard, screen, mouse), a panic
-handler, a heap and file access. For anything else, call MOS with inline assembly
-(below).
+handler, a heap, file access, and in `agon_mos::mos` other MOS API calls: error messages,
+`oscli`, the real-time clock, interrupt, keyboard and restart vectors, keyboard events,
+interrupt-driven sends to the VDP, UART1, I2C and raw SD card blocks. For anything else, call MOS with inline assembly (below).
 
 ### Heap
 
@@ -162,7 +163,7 @@ FatFs. The default host-directory SD card emulates FatFs calls, not all of them 
 use core::arch::asm;
 
 fn putc(c: u8) {
-    // MOS putchar: RST 10h with the character in A
+    // MOS putch: RST 10h with the character in A
     unsafe { asm!("rst.lil 0x10", in("a") c) };
 }
 ```

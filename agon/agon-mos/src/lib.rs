@@ -20,6 +20,7 @@ pub mod env;
 #[cfg(feature = "alloc")]
 pub mod fs;
 pub mod io;
+pub mod mos;
 mod path;
 mod sysvars;
 
@@ -28,7 +29,7 @@ pub use sysvars::{SysVars, sysvars, sysvars_ptr};
 use core::fmt;
 
 unsafe extern "C" {
-    fn agon_putchar(c: u8);
+    fn agon_putch(c: u8);
     fn agon_write(buf: *const u8, len: u16);
     fn agon_getkey() -> u8;
     fn agon_exit(code: isize) -> !;
@@ -36,8 +37,8 @@ unsafe extern "C" {
 
 /// Send one byte to the VDP (MOS `RST 10h`).
 #[inline]
-pub fn putchar(c: u8) {
-    unsafe { agon_putchar(c) }
+pub fn putch(c: u8) {
+    unsafe { agon_putch(c) }
 }
 
 /// Send bytes to the VDP (MOS `RST 18h`).

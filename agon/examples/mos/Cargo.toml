@@ -1,0 +1,7 @@
+[package]
+name = "mos"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+agon-mos = { path = "../../agon-mos" }

@@ -41,7 +41,7 @@ log "rustc"
 export PATH="$AGON_BINUTILS/bin:$PATH"
 (cd "$ROOT/rust" && ./x build -j "$jobs" --build-dir "$bd/rust" \
     --set "target.$host.llvm-config=$bd/llvm-install/bin/llvm-config" \
-    --stage 1 compiler/rustc library src/tools/rust-analyzer/crates/proc-macro-srv-cli)
+    --stage 1 compiler/rustc library src/tools/rust-analyzer/crates/proc-macro-srv-cli src/tools/rustdoc)
 
 # rust-analyzer, if it has the copy of rustc_abi that knows 24-bit pointers (a stock one
 # panics on ez80-agon-mos).

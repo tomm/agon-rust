@@ -2,7 +2,7 @@
 #
 # Puts the eZ80 binutils on PATH (rustc's external assembler and linker; built by
 # ../tools/build-binutils, or AGON_BINUTILS: an install with bin/ez80-none-elf-*), and selects
-# the stage1 rustc built in ../rust (its sysroot has the target's core/alloc) and the
+# the stage1 rustc and rustdoc built in ../rust (its sysroot has the target's core/alloc) and the
 # bootstrap's stage0 cargo.
 
 _agon_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -13,6 +13,7 @@ export AGON_BINUTILS="${AGON_BINUTILS:-$_agon_root/binutils/install}"
 export PATH="$AGON_BINUTILS/bin:$PATH"
 
 export RUSTC="$_agon_root/rust/build/host/stage1/bin/rustc"
+export RUSTDOC="$_agon_root/rust/build/host/stage1/bin/rustdoc"
 export CARGO_BIN="$_agon_root/rust/build/x86_64-unknown-linux-gnu/stage0/bin/cargo"
 alias cargo-agon='"$CARGO_BIN"'
 

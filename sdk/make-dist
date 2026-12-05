@@ -44,9 +44,11 @@ host=x86_64-unknown-linux-gnu
 
 die() { echo "make-dist: $*" >&2; exit 1; }
 [[ -x "$stage1/bin/rustc" ]] || die "no stage1 rustc: run ./x build --stage 1 compiler/rustc library in rust/"
+[[ -x "$stage1/bin/rustdoc" ]] ||
+    die "no stage1 rustdoc: run ./x build --stage 1 compiler/rustc library src/tools/rust-analyzer/crates/proc-macro-srv-cli src/tools/rustdoc in rust/"
 # Each ./x build recreates the stage1 sysroot with only what that invocation built.
 compgen -G "$stage1/lib/rustlib/$host/lib/libstd-*.rlib" >/dev/null ||
-    die "no host std in the stage1 sysroot: run ./x build --stage 1 compiler/rustc library src/tools/rust-analyzer/crates/proc-macro-srv-cli in rust/"
+    die "no host std in the stage1 sysroot: run ./x build --stage 1 compiler/rustc library src/tools/rust-analyzer/crates/proc-macro-srv-cli src/tools/rustdoc in rust/"
 compgen -G "$stage1/lib/rustlib/ez80-agon-mos/lib/libcore-*.rlib" >/dev/null ||
     die "no ez80-agon-mos core in the stage1 sysroot: add the target to build.target (config/rust-bootstrap.toml) and rebuild with the binutils on PATH"
 [[ -x "$cargo_bin" ]] || die "no bootstrap cargo at $cargo_bin"
@@ -86,7 +88,7 @@ copy_tracked() {
 echo "make-dist: toolchain" >&2
 tc="$d/toolchain"
 mkdir -p "$tc/bin" "$tc/lib/rustlib/src/rust"
-cp "$stage1/bin/rustc" "$tc/bin/"
+cp "$stage1/bin/rustc" "$stage1/bin/rustdoc" "$tc/bin/"
 cp "$stage1"/lib/librustc_driver-*.so "$tc/lib/"
 cp -r "$stage1/lib/rustlib/$host" "$stage1/lib/rustlib/ez80-agon-mos" "$tc/lib/rustlib/"
 cp "$cargo_bin" "$tc/bin/"
@@ -111,7 +113,7 @@ if [[ -x "$ra" ]]; then
 else
     echo "make-dist: warning: no $ra (editors need it for ez80-agon-mos); see README.md" >&2
 fi
-strip --strip-debug "$tc/bin/rustc" "$tc/bin/cargo" "$tc"/lib/librustc_driver-*.so
+strip --strip-debug "$tc/bin/rustc" "$tc/bin/rustdoc" "$tc/bin/cargo" "$tc"/lib/librustc_driver-*.so
 [[ -x "$tc/bin/rust-analyzer" ]] && strip --strip-debug "$tc/bin/rust-analyzer"
 find "$tc/lib/rustlib/$host" -name '*.so' -exec strip --strip-debug {} +
 # rust-analyzer reads the library sources from sysroot/lib/rustlib/src/rust/library.

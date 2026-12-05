@@ -1,6 +1,6 @@
 //! MOS API calls through `agon::mos`: errors, commands, the RTC, interrupt and keyboard
 //! vectors, the MOS 3.2 calls (keyboard events, restart vectors, interrupt-driven sends to
-//! the VDP), UART1, I2C and raw SD card blocks. Every check prints `ok`, `FAIL` or `skip`.
+//! the VDP, and `agon::vdp::AsyncVdpWriter` over them), UART1, I2C and raw SD card blocks. Every check prints `ok`, `FAIL` or `skip`.
 //!
 //! The SD card checks need MOS 3.2 (earlier ones get these calls wrong) and, in the
 //! emulator, `AGON_SDCARD_IMG=1`, so that the SD card is an image with blocks; they write
@@ -12,7 +12,9 @@
 use agon::io::{ErrorKind, Result};
 use agon::mos::{self, I2cSpeed, KeyEvent, RtcSet, SD_BLOCK, SdUnlockCode, UartConfig};
 use agon::println;
+use agon::vdp::{AsyncVdpWriter, VdpWriter};
 use core::arch::{asm, global_asm};
+use core::fmt::Write;
 
 static mut FAILS: u16 = 0;
 
@@ -229,6 +231,48 @@ fn mos_3_2() {
     check("uart0_async_send calls on_done", unsafe { (&raw const SENT).read_volatile() });
 }
 
+/// `AsyncVdpWriter`: double-buffered sends over `uart0_async_send`. The lines it sends say
+/// where they belong in the output; their order there is part of the test.
+fn async_vdp() {
+    let Some(mut vdp) = AsyncVdpWriter::with_capacity(256) else {
+        check("AsyncVdpWriter::new", false);
+        return;
+    };
+    check("AsyncVdpWriter::new", true);
+    check("AsyncVdpWriter::new again refused", AsyncVdpWriter::new().is_none());
+
+    let _ = write!(vdp, "never sent\r\n");
+    check("AsyncVdpWriter pending", vdp.pending() == 12);
+    vdp.discard();
+    check("AsyncVdpWriter discard", vdp.pending() == 0);
+
+    // A long first buffer, so that it is still being sent while the second is filled.
+    for i in 0..4 {
+        let _ = write!(vdp, "     async 1.{i}: 0123456789012345678901234567890123456789012345678901234567890123\r\n");
+    }
+    vdp.commit();
+    let busy = vdp.is_busy();
+    let _ = write!(vdp, "     async 2 (after async 1.3)\r\n");
+    let refused = !vdp.try_commit();
+    vdp.commit(); // waits for the first
+    println!("     println (after async 2)");
+    let busy_after_println = vdp.is_busy();
+    check("AsyncVdpWriter commit returns while sending", busy);
+    check("AsyncVdpWriter try_commit while sending", refused);
+    check("println waits for the send", !busy_after_println);
+
+    // A query flushes first: everything is sent by the time it returns (whether or not the
+    // VDP answers; agon-cli-emulator's does not).
+    let _ = write!(vdp, "     async 3 (before the query)\r\n");
+    let _ = vdp.text_cursor();
+    check("query flushes", vdp.pending() == 0 && !vdp.is_busy());
+
+    let _ = write!(vdp, "     async 4 (sent by drop)\r\n");
+    drop(vdp);
+    check("AsyncVdpWriter drop sends and waits", !mos::uart0_async_busy());
+    check("AsyncVdpWriter::new after drop", AsyncVdpWriter::new().is_some());
+}
+
 fn uart() {
     check("ugetc closed", mos::ugetc().is_none());
     check_err("uputc closed", mos::uputc(b'x'), ErrorKind::Other);
@@ -309,6 +353,7 @@ pub extern "C" fn main() -> isize {
     rtc();
     vectors();
     mos_3_2();
+    async_vdp();
     uart();
     i2c();
     sd();

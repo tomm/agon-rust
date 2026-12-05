@@ -163,7 +163,10 @@ handler, a heap, file access, and in `agon::mos` other MOS API calls: error mess
 `oscli`, the real-time clock, interrupt, keyboard and restart vectors, keyboard events,
 interrupt-driven sends to the VDP, UART1, I2C and raw SD card blocks, and in `agon::vdp`
 the VDP's commands: text and graphics colours, screen modes, drawing, bitmaps and sprites,
-buffers, sound, fonts and the mouse, as in AgonDev's `agon/vdp.h`. For anything else, call MOS with inline assembly (below).
+buffers, sound, fonts and the mouse, as in AgonDev's `agon/vdp.h`: methods of a
+`VdpWriter`, either `SyncVdpWriter` (each command sent at once) or `AsyncVdpWriter` (MOS
+3.2: commands collected and sent from the UART interrupt on `commit`, double buffered, e.g.
+a commit per frame; see `examples/vdp`). For anything else, call MOS with inline assembly (below).
 
 ### Heap
 

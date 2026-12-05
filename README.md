@@ -114,18 +114,20 @@ llvm-config`); in a clone at another path, edit it to match. Then, with the binu
 ```sh
 cd rust
 PATH="$PWD/../binutils/install/bin:$PATH" \
-  ./x build --stage 1 compiler/rustc library src/tools/rust-analyzer/crates/proc-macro-srv-cli
+  ./x build --stage 1 compiler/rustc library src/tools/rust-analyzer/crates/proc-macro-srv-cli \
+    src/tools/rustdoc
 cd ..
 ```
 
 This builds the stage 1 rustc (`rust/build/host/stage1`), the host standard library that
 cargo needs for build scripts, and the target's `core`, `alloc` and `compiler_builtins`
 (`library` builds every target in `build.target`; rustc assembles the target's with
-`ez80-none-elf-as`). The last path is rust-analyzer's proc-macro server
+`ez80-none-elf-as`). The third path is rust-analyzer's proc-macro server
 (`stage1/libexec/rust-analyzer-proc-macro-srv`). Editors use it to expand proc macros, and it
-has to match this rustc. `sdk/make-dist` puts it in the tarball. Keep all three paths in one
-`./x build` invocation: each invocation recreates the stage1 sysroot with only what it built,
-so building the server on its own removes the standard libraries, and the reverse.
+has to match this rustc. The last is `rustdoc`, for `cargo doc`. `sdk/make-dist` puts both
+in the tarball. Keep all the paths in one `./x build` invocation: each invocation recreates
+the stage1 sysroot with only what it built, so building the server on its own removes the
+standard libraries, and the reverse.
 
 Editors also need a rust-analyzer built from these sources. A stock one panics on
 `ez80-agon-mos` (`ptr_sized_integer: unknown pointer bit size 24`), because its `rustc_abi`

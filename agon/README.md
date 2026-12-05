@@ -151,6 +151,7 @@ rebuild after changing LLVM, rustc or `../rust/library`. In short: after a rustc
 * Inline assembly (`asm/z80.rs`, an `I24` asm type for `usize`/pointers), stable on this
   target; see "Inline assembly" below.
 * The allocator shim (`__rust_alloc` etc.) accepts a 24-bit `usize`.
+* rustdoc: names `Arch::Ez80` ("eZ80") and prints `Integer::I24` reprs as `isize`/`usize`.
 * bootstrap: cc-rs rejects the eZ80 architecture, so for `ez80-*` targets bootstrap
   records the host's C compiler (nothing builds C for the target) and can build its
   library.
@@ -244,28 +245,45 @@ what a `usize` operand fills; use `.sis` suffixes for 16-bit operations. MOS cal
 
 ## The VDP (`agon::vdp`)
 
-Functions for the VDU commands AgonDev's `agon/vdp.h` covers, named without its `vdp_`
-prefix: the plain VDU codes, `VDU 23, 0` system commands and PLOT shapes in `vdp`; bitmaps
-(`vdp::bitmap`), sprites (`sprite`), buffered commands (`buffer`), sound (`audio`), fonts
-(`font`), contexts (`context`), the mouse (`mouse`) and copper effects (`copper`). They are
-plain Rust: each builds its command bytes (a `vdu!` macro writes them as BBC BASIC does,
-`,` after a byte and `;` after a 16-bit word) and sends them with one `RST 18h`, so unused
-ones cost nothing. The ones that read something back (`text_cursor`, `char_at`, `pixel`,
-`palette_entry`, `mode_info`, `request_rtc`, `audio::status`) clear their flag in MOS's
-`vdp_pflags`, send the request and wait for the reply to set it, giving up with `None` after
-two seconds.
+The VDU commands AgonDev's `agon/vdp.h` covers, named without its `vdp_` prefix, as
+methods of the `VdpWriter` trait: the plain VDU codes, `VDU 23, 0` system commands and PLOT
+shapes directly (`vdp.circle(…)`), the other APIs behind an accessor: bitmaps
+(`vdp.bitmap().select(n)`), sprites (`sprite()`), buffered commands (`buffer()`), sound
+(`audio()`), fonts (`font()`), contexts (`context()`), the mouse (`mouse()`) and copper
+effects (`copper()`). Each builds its command bytes (a `vdu!` macro writes them as BBC BASIC
+does, `,` after a byte and `;` after a 16-bit word) and passes them to the writer's one
+required method, `send`; unused ones cost nothing. There are two writers:
+
+* `SyncVdpWriter` (zero-sized) sends each command at once with `RST 18h`, as `agon::write`
+  does.
+* `AsyncVdpWriter` (feature `alloc`, MOS 3.2) appends commands to a `Vec`. `commit` hands it
+  to `mos_uart0_async_send`, which MOS sends from the UART0 interrupt, and swaps in a second
+  `Vec` for the next commands; the next `commit` first waits for that send to finish (double
+  buffering; `try_commit` does not wait, `is_busy`/`wait` check). Only one exists at a time
+  (`new` returns `None` otherwise). MOS reads the buffer until the send ends, so the writer
+  waits for it before touching or freeing it (and on drop, which also commits what is
+  pending); `agon_write`, `agon_putch` (so `print!`, panics, `SyncVdpWriter`) and the exit
+  path in `crt0.s` wait too, as MOS's own output would mix with the send.
+
+The ones that read something back (`text_cursor`, `char_at`, `pixel`, `palette_entry`,
+`mode_info`, `request_rtc`, `audio().status`) first `flush` the writer (an
+`AsyncVdpWriter` commits and waits), so the VDP has every earlier command; then they clear
+their flag in MOS's `vdp_pflags`, send the request and wait for the reply to set it, giving
+up with `None` after two seconds.
 
 The byte layouts follow the VDP firmware (`agon-vdp`'s `vdu_*.h`) rather than AgonDev's C,
 which gets some wrong: the block-offset jumps and calls send the wrong command, the bitmap
 capture sends a pointer, the font property value is sent as a byte rather than a word,
 `redefine_character` sends both forms below 32, and its sample "tuneable" flag is 8 rather
-than 16. Commands with variable-length arguments take slices (`buffer::copy(target,
-&sources)`, `audio::volume_envelope_multiphase(...)`, `fill_path(&points)`). The VDP has
-more than AgonDev covers (affine transforms, matrices, callbacks, tile layers, ...); send
-those with `agon::write`.
+than 16. Commands with variable-length arguments take slices (`buffer().copy(target,
+&sources)`, `audio().volume_envelope_multiphase(…)`, `fill_path(&points)`). The VDP has
+more than AgonDev covers (affine transforms, matrices, callbacks, tile layers, …); send
+those with the writer's `send`.
 
-`examples/vdp` exercises it, but needs a real VDP: `agon-cli-emulator` only answers the
-mode request, so the example builds but is not run by the tests.
+`examples/vdp` exercises it (animating a sprite through an `AsyncVdpWriter`), but needs a
+real VDP: `agon-cli-emulator` only answers the mode request, so the example builds but is
+not run by the tests. `examples/mos` tests `AsyncVdpWriter` (buffering, double-buffered
+commits, the waits, flushing before queries) by its text output, headless.
 
 ## Known limits / next steps
 

@@ -3,54 +3,54 @@
 version = 4
 
 [[package]]
-name = "agon-mos"
+name = "agon"
 version = "0.1.0"
 
 [[package]]
 name = "asm"
 version = "0.1.0"
 dependencies = [
- "agon-mos",
+ "agon",
 ]
 
 [[package]]
 name = "files"
 version = "0.1.0"
 dependencies = [
- "agon-mos",
+ "agon",
 ]
 
 [[package]]
 name = "floats"
 version = "0.1.0"
 dependencies = [
- "agon-mos",
+ "agon",
 ]
 
 [[package]]
 name = "heap"
 version = "0.1.0"
 dependencies = [
- "agon-mos",
+ "agon",
 ]
 
 [[package]]
 name = "hello"
 version = "0.1.0"
 dependencies = [
- "agon-mos",
+ "agon",
 ]
 
 [[package]]
 name = "mos"
 version = "0.1.0"
 dependencies = [
- "agon-mos",
+ "agon",
 ]
 
 [[package]]
 name = "smoke"
 version = "0.1.0"
 dependencies = [
- "agon-mos",
+ "agon",
 ]

@@ -18,5 +18,5 @@ if [[ -e "$dir" ]]; then
 fi
 mkdir -p "$dir"
 cp -r "$sdk/template/." "$dir/"
-sed -i -e "s|@NAME@|$(basename "$dir")|" -e "s|@AGON_MOS@|$sdk/agon-mos|" "$dir/Cargo.toml"
+sed -i -e "s|@NAME@|$(basename "$dir")|" -e "s|@AGON@|$sdk/agon-rs|" "$dir/Cargo.toml"
 echo "Created $dir. Build with: cd $dir && cargo build --release"

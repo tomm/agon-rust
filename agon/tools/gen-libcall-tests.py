@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generate an ADL-mode (ez80-agon-mos) test program for the runtime helpers the
-eZ80 LLVM backend calls: agon-mos/asm/libcalls.s and float.s plus AgonDev's
+eZ80 LLVM backend calls: agon-rs/asm/libcalls.s and float.s plus AgonDev's
 libagon.a.
 
 Each test fills every register with a sentinel, loads the inputs into the
@@ -124,7 +124,7 @@ def unary(bits, k=6):
 # it into S with this (buildSCMP).
 SETFLAG = ("call pe, __setflag",)
 
-# ---- count trailing zeros (agon-mos libcalls.s) ----
+# ---- count trailing zeros (agon-rs/asm/libcalls.s) ----
 def ctz(v, bits):
     return next((i for i in range(bits) if v >> i & 1), bits)
 for helper, bits, group in (("__bcttz", 8, "A"), ("__scttz", 16, "HL"), ("__icttz", 24, "UHL"),
@@ -279,7 +279,7 @@ for a, b in pairs(64, 5) + [(v, v) for v in vals(64, 2)]:
 for a in vals(64, 2):
     test("__llcmpzero", [("BC:UDE:UHL", a)], [], flags={"Z": a == 0, "S": a >> 63 == 1})
 
-# ---- floating point (agon-mos/asm/float.s; cases in tools/float_cases.py) ----
+# ---- floating point (agon-rs/asm/float.s; cases in tools/float_cases.py) ----
 import importlib.util, os
 _spec = importlib.util.spec_from_file_location(
     "float_cases", os.path.join(os.path.dirname(os.path.abspath(__file__)), "float_cases.py"))

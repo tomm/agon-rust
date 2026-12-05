@@ -7,7 +7,7 @@ AgonDev provides the assembler, linker, startup code and C library.
 
 | Where | What |
 | --- | --- |
-| `agon/` | runtime crate `agon-mos`, examples, test tools; its `README.md` explains how the target works and lists every change made |
+| `agon/` | runtime crate `agon` (in `agon/agon-rs`), examples, test tools; its `README.md` explains how the target works and lists every change made |
 | `rust/` | submodule: rustc with the target (branch `agon`) |
 | `llvm-compiler-ez80/` | submodule: the eZ80 LLVM fork with local fixes (branch `ce-z80`) |
 | `config/rust-bootstrap.toml` | rustc's build configuration |
@@ -159,7 +159,7 @@ sdk/make-dist --test
 ```
 
 writes `dist/agon-rust-<date>-<commit>-x86_64-linux.tar.xz` (about 100 MB) with rustc,
-cargo, the library sources, `agon-mos`, the examples and the AgonDev parts (`--no-agondev`
+cargo, the library sources, the `agon` crate, the examples and the AgonDev parts (`--no-agondev`
 leaves AgonDev out), and with `--test` unpacks it and builds programs with it in a clean
 environment (and runs them, with `AGON_EMULATOR=agon-cli-emulator`). Only files git tracks
 are packaged; the tarball is named after the root repository's commit.

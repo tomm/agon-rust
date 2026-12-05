@@ -1,4 +1,4 @@
-//! MOS API calls through `agon_mos::mos`: errors, commands, the RTC, interrupt and keyboard
+//! MOS API calls through `agon::mos`: errors, commands, the RTC, interrupt and keyboard
 //! vectors, the MOS 3.2 calls (keyboard events, restart vectors, interrupt-driven sends to
 //! the VDP), UART1, I2C and raw SD card blocks. Every check prints `ok`, `FAIL` or `skip`.
 //!
@@ -9,9 +9,9 @@
 #![no_std]
 #![no_main]
 
-use agon_mos::io::{ErrorKind, Result};
-use agon_mos::mos::{self, I2cSpeed, KeyEvent, RtcSet, SD_BLOCK, SdUnlockCode, UartConfig};
-use agon_mos::println;
+use agon::io::{ErrorKind, Result};
+use agon::mos::{self, I2cSpeed, KeyEvent, RtcSet, SD_BLOCK, SdUnlockCode, UartConfig};
+use agon::println;
 use core::arch::{asm, global_asm};
 
 static mut FAILS: u16 = 0;
@@ -200,9 +200,9 @@ fn mos_3_2() {
     if let Some(prev) = check_ok("set_reset_vector 0x10", unsafe { mos::set_reset_vector(0x10, hook) }) {
         // No rst 0x10 until the hook knows where to go on to.
         unsafe { (&raw mut RST10_PREV).write_volatile(prev as usize) };
-        agon_mos::putch(b'<');
-        agon_mos::putch(b'>');
-        agon_mos::putch(b' ');
+        agon::putch(b'<');
+        agon::putch(b'>');
+        agon::putch(b' ');
         let count = unsafe { (&raw const RST10_COUNT).read_volatile() };
         let back = unsafe { mos::set_reset_vector(0x10, prev) };
         println!();

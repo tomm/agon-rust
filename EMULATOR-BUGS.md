@@ -1,6 +1,6 @@
 # Handover: fab-agon-emulator hostfs differences from MOS FatFs
 
-Found while writing `agon_mos::fs` (the Rust wrappers for MOS's `ffs_*` FatFs calls,
+Found while writing `agon::fs` (the Rust wrappers for MOS's `ffs_*` FatFs calls,
 2026-12-03). They apply only to the emulator's **hostfs** mode (`--sdcard <dir>`, the
 default; `agon-rust-run` uses it unless told otherwise: `cargo run` gives fab-agon-emulator
 the target directory as SD card). With `--sdcard-img <FAT image>`, MOS's own FatFs runs,
@@ -32,7 +32,7 @@ moves an open `FIL`, every later call on it fails with `FR_DISK_ERR` (1). Our fi
 write failed. Real FatFs keeps no pointer to the `FIL` (`FF_FS_LOCK = 0`; `FF_FS_TINY`
 means `dir_ptr` points into the volume's `win`, not into the `FIL`), so a copied `FIL`
 should keep working there. That last part is from the FatFs design, not tested on hardware.
-`agon-mos` now boxes the `FIL`/`DIR`, so it works either way.
+The `agon` crate now boxes the `FIL`/`DIR`, so it works either way.
 *Fix idea:* store a handle in the `FIL` (e.g. in `obj.sclust` or `dir_sect`, which MOS
 code doesn't read for hostfs files) and look up by that, or document the restriction.
 
@@ -62,7 +62,7 @@ and returns `FR_INVALID_OBJECT` (9). Any program that syncs fails.
 - Host errors other than "not found" all become `FR_DISK_ERR` (1). For example, a
   permission error should be `FR_DENIED` (7).
 
-With `agon_mos::fs`, these affect `OpenOptions::create(true)` without truncate (sent as
+With `agon::fs`, these affect `OpenOptions::create(true)` without truncate (sent as
 `FA_OPEN_ALWAYS`) and `create_new`. `File::create` (`FA_CREATE_ALWAYS`) is fine.
 
 ### 5. `f_lseek` past the end doesn't extend the file (source; seen through #2)
@@ -122,8 +122,8 @@ copy the program onto it (`mcopy`) and pass `--sdcard-img`. To see a single bug,
 `examples/files/src/main.rs` (each check prints `ok`/`FAIL`). The emulator's own trace:
 `debug_hostfs` in `AgonMachine`.
 
-## What agon-mos does about it
+## What the agon crate does about it
 
-Nothing emulator-specific: `agon_mos::fs` follows real FatFs behaviour, apart from boxing
+Nothing emulator-specific: `agon::fs` follows real FatFs behaviour, apart from boxing
 the `FIL`/`DIR` (#1), which also suits real FatFs. Test file code with
 `AGON_SDCARD_IMG=1`; `sdk/make-dist --test` does this for `examples/files`.

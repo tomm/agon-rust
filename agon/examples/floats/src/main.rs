@@ -6,7 +6,7 @@
 #![no_main]
 #![feature(core_float_math)]
 
-use agon_mos::{print, println};
+use agon::{print, println};
 use core::fmt::Write;
 use core::hint::black_box as bb;
 

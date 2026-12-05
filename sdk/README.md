@@ -17,10 +17,10 @@ and inline assembly (`asm!`).
 | `install.sh` | run once: registers the toolchain with rustup as `agon-rust` and prints the `PATH` line to add to your shell's startup file |
 | `toolchain/` | `rustc` (built against CE-Programming's eZ80 LLVM fork) with `core`, `alloc` and `compiler_builtins` prebuilt for `ez80-agon-mos`, `cargo`, `rust-analyzer`, host `std` for build scripts, the library sources (for rust-analyzer) |
 | `agondev/` | the parts of [AgonDev](https://github.com/AgonPlatform/agondev) used: GNU binutils for `ez80-none-elf` (assembler, linker, `objcopy`, …), `libagon.a` and `linker.conf` (startup code, C library). Missing if the tarball was made with `--no-agondev`: then install AgonDev and set `AGONDEV` |
-| `agon-mos/` | runtime crate every program depends on: startup/exit, MOS calls, `print!`/`println!`, panic handler, global allocator, files and directories (`fs`, `io`, `env`), the runtime helpers the compiler calls |
+| `agon-rs/` | the `agon` crate, the runtime every program depends on: startup/exit, MOS calls, `print!`/`println!`, panic handler, global allocator, files and directories (`fs`, `io`, `env`), the runtime helpers the compiler calls |
 | `bin/agon-rust-new` | creates a new project |
 | `bin/agon-rust-run` | cargo runner: turns the linked ELF into a MOS `.bin` and runs it in fab-agon-emulator, or headless with `AGON_EMULATOR=agon-cli-emulator` (`AGON_SDCARD_IMG=1`: on a FAT SD card image; see Files) |
-| `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`), `files` (`agon_mos::fs`), `mos` (`agon_mos::mos`) |
+| `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`), `files` (`agon::fs`), `mos` (`agon::mos`) |
 | `VERSION` | the git commits this was built from |
 
 ## Requirements
@@ -49,7 +49,7 @@ Add this to your shell's startup file (~/.bashrc, ~/.profile, ~/.zshrc, ...):
 and add that line to your shell's startup file. The first directory has `agon-rust-new`
 and `agon-rust-run` (the runner `cargo run` uses), the second AgonDev's binutils (rustc
 runs the assembler and linker); if you already have those on `PATH` from an AgonDev install,
-the first is enough. `agon-mos` finds `libagon.a` and `linker.conf` itself: the bundled copy,
+the first is enough. The `agon` crate finds `libagon.a` and `linker.conf` itself: the bundled copy,
 else `$AGONDEV`, else `~/.local/agondev`. Without rustup the line also has `toolchain/bin`.
 
 `install.sh` changes nothing but rustup's toolchain list. Run it again after moving the
@@ -59,7 +59,7 @@ toolchain or unpacking a newer one (e.g. into the same place): it re-registers `
 
 `agon-rust-new` makes a project with:
 
-* `Cargo.toml`: the `agon-mos` dependency (a path into this toolchain) and small-code
+* `Cargo.toml`: the `agon` dependency (a path into this toolchain) and small-code
   profiles (`opt-level = "z"`, `lto = true`; `debug = false` for `dev`, as the eZ80 assembler
   can't take debug info).
 * `.cargo/config.toml`: `ez80-agon-mos` as the default target, and `agon-rust-run` as the
@@ -131,7 +131,7 @@ A program is a `no_std`, `no_main` crate with a C-ABI `main` returning the exit 
 #![no_std]
 #![no_main]
 
-use agon_mos::println;
+use agon::println;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn main() -> isize {
@@ -140,15 +140,15 @@ pub extern "C" fn main() -> isize {
 }
 ```
 
-`agon_mos` provides `print!`/`println!` (VDU output), `putch`, `write`, `getkey`,
+`agon` provides `print!`/`println!` (VDU output), `putch`, `write`, `getkey`,
 `exit`, `sysvars()` (MOS system variables: timer, keyboard, screen, mouse), a panic
-handler, a heap, file access, and in `agon_mos::mos` other MOS API calls: error messages,
+handler, a heap, file access, and in `agon::mos` other MOS API calls: error messages,
 `oscli`, the real-time clock, interrupt, keyboard and restart vectors, keyboard events,
 interrupt-driven sends to the VDP, UART1, I2C and raw SD card blocks. For anything else, call MOS with inline assembly (below).
 
 ### Heap
 
-`agon_mos` sets up a global allocator (AgonDev's `malloc`/`free`, shared with C code), so
+`agon` sets up a global allocator (AgonDev's `malloc`/`free`, shared with C code), so
 heap types work after `extern crate alloc;`:
 
 ```rust
@@ -162,23 +162,23 @@ let s: String = format!("{} items, sum {}", v.len(), v.iter().sum::<u32>());
 
 The heap is the RAM between the program's data and the stack (about 448 KiB minus the
 program), less a reserve kept free below the stack pointer: 4 KiB by default. A program
-that needs more stack calls `agon_mos::set_stack_reserve(bytes)` at the start of `main`,
+that needs more stack calls `agon::set_stack_reserve(bytes)` at the start of `main`,
 before allocating (the heap never gives back memory it already took). The top of RAM, where
 the stack starts, is `RAM_START + RAM_SIZE` (0x40000 + 0x70000, set by the target); to keep
 memory above the program's stack for other uses, lower `RAM_SIZE` in `.cargo/config.toml`:
 `[target.ez80-agon-mos] rustflags = ["-C", "link-arg=--defsym=RAM_SIZE=0x60000"]`. When it runs out, `try_reserve`
 returns an error and other allocations panic ("memory allocation of N bytes failed").
-To use your own allocator, depend on `agon-mos` with `default-features = false,
+To use your own allocator, depend on `agon` with `default-features = false,
 features = ["panic-handler"]`.
 
 ### Files
 
-`agon_mos::fs`, `agon_mos::io` and `agon_mos::env` give files and directories on the SD
+`agon::fs`, `agon::io` and `agon::env` give files and directories on the SD
 card through MOS's FatFs calls (MOS 3.0 or later), with an API like `std`'s:
 
 ```rust
-use agon_mos::fs::{self, File, OpenOptions};
-use agon_mos::io::{Read, Seek, SeekFrom, Write};
+use agon::fs::{self, File, OpenOptions};
+use agon::io::{Read, Seek, SeekFrom, Write};
 
 fs::create_dir_all("saves")?;
 let mut f = File::create("saves/slot1.dat")?;

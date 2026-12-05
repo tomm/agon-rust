@@ -1,4 +1,4 @@
-//! Heap allocation (`alloc`: `Box`, `Vec`, `String`, collections, `Rc`) through agon-mos's
+//! Heap allocation (`alloc`: `Box`, `Vec`, `String`, collections, `Rc`) through the agon crate's
 //! global allocator (AgonDev's malloc). Every check prints `ok` or `FAIL`; `black_box` keeps
 //! the work at run time.
 
@@ -7,7 +7,7 @@
 
 extern crate alloc;
 
-use agon_mos::{print, println};
+use agon::{print, println};
 use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::format;
@@ -188,9 +188,9 @@ pub extern "C" fn main() -> isize {
 
     // Running out: try_reserve fails cleanly instead of overrunning the stack. With a
     // bigger reserve below the stack (the heap has not grown that far yet).
-    check("stack reserve default", agon_mos::stack_reserve() == 4096);
+    check("stack reserve default", agon::stack_reserve() == 4096);
     const RESERVE: usize = 32 * 1024;
-    agon_mos::set_stack_reserve(RESERVE);
+    agon::set_stack_reserve(RESERVE);
     let mut huge: Vec<u8> = Vec::new();
     check("try_reserve too big", huge.try_reserve(bb(1_000_000)).is_err());
     let mut chunks = Vec::new();
@@ -212,7 +212,7 @@ pub extern "C" fn main() -> isize {
     check("heap full", top + RESERVE <= sp && sp - top < RESERVE + 16 * 1024 + 1024 && total > 150 * 1024);
     check("heap intact", chunks.iter().all(|c| sampled(c, 0x5A)));
     drop(chunks);
-    agon_mos::set_stack_reserve(4096);
+    agon::set_stack_reserve(4096);
     let mut more: Vec<u8> = Vec::new();
     check("smaller reserve: grows", more.try_reserve_exact(bb(RESERVE - 8 * 1024)).is_ok() && {
         more.resize(RESERVE - 8 * 1024, 1);

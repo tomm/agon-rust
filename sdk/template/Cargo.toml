@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-agon-mos = { path = "@AGON_MOS@" }
+agon = { path = "@AGON@" }
 
 # Small code: without LTO, core::fmt makes even small programs large. No debug info: the
 # eZ80 assembler can't take it.

@@ -1,7 +1,7 @@
 #![no_std]
 #![no_main]
 
-use agon_mos::{println, write};
+use agon::{println, write};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn main() -> isize {

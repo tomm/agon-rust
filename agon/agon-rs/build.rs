@@ -28,14 +28,14 @@ fn main() {
         println!("cargo:rerun-if-changed={}", src.display());
         objs.push(obj);
     }
-    let lib = out.join("libagon_mos_rt.a");
+    let lib = out.join("libagon_rt.a");
     let _ = std::fs::remove_file(&lib);
     run(Command::new(&ar).arg("rcs").arg(&lib).args(&objs));
 
     println!("cargo:rerun-if-env-changed=AGON_AS");
     println!("cargo:rerun-if-env-changed=AGON_AR");
     println!("cargo:rustc-link-search=native={}", out.display());
-    println!("cargo:rustc-link-lib=static:+whole-archive=agon_mos_rt");
+    println!("cargo:rustc-link-lib=static:+whole-archive=agon_rt");
 
     // AgonDev: $AGONDEV, else the copy bundled next to this crate in the agon-rust toolchain
     // tarball, else ~/.local/agondev.

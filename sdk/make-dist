@@ -5,7 +5,7 @@
 #
 # Takes the stage1 rustc built in rust/ (./x build --stage 1 compiler/rustc library) with
 # the prebuilt ez80-agon-mos core/alloc in its sysroot, the bootstrap's cargo, the standard
-# library sources (for rust-analyzer), the agon-mos runtime
+# library sources (for rust-analyzer), the agon runtime crate (agon-rs)
 # and examples from agon/, and the needed parts of AgonDev ($AGONDEV, default
 # ~/.local/agondev), and writes DIR/agon-rust-<date>-<commit>-x86_64-linux.tar.xz
 # (DIR defaults to dist/). Usage of the result: sdk/README.md (included as README.md).
@@ -129,7 +129,7 @@ NOTICE
 fi
 
 echo "make-dist: runtime, examples, tools" >&2
-copy_tracked "$root/agon" agon-mos "$d"
+copy_tracked "$root/agon" agon-rs "$d"
 mkdir -p "$d/examples"
 for ex in hello smoke floats asm heap files mos; do
     copy_tracked "$root/agon/examples" "$ex" "$d/examples"

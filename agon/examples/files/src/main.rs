@@ -1,4 +1,4 @@
-//! Files and directories on the SD card through `agon_mos::fs` (MOS's FatFs API). Works in
+//! Files and directories on the SD card through `agon::fs` (MOS's FatFs API). Works in
 //! a scratch directory `rusttest`, removed at the end. Every check prints `ok` or `FAIL`.
 
 #![no_std]
@@ -6,9 +6,9 @@
 
 extern crate alloc;
 
-use agon_mos::fs::{self, File, OpenOptions};
-use agon_mos::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
-use agon_mos::{env, print, println};
+use agon::fs::{self, File, OpenOptions};
+use agon::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
+use agon::{env, print, println};
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -202,7 +202,7 @@ pub extern "C" fn main() -> isize {
         unsafe { FAILS += 1 };
         println!("FAIL error: {} ({:?})", e, e);
     }
-    let mut console = agon_mos::Console;
+    let mut console = agon::Console;
     let _ = writeln!(console, "io::Write for Console");
     let fails = unsafe { FAILS };
     print!("\n{} failures\n", fails);

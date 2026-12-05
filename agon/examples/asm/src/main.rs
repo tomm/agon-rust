@@ -4,7 +4,7 @@
 #![no_std]
 #![no_main]
 
-use agon_mos::{print, println};
+use agon::{print, println};
 use core::arch::asm;
 use core::hint::black_box as bb;
 

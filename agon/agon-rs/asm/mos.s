@@ -66,7 +66,7 @@ agon_mos_call:
 	pop	ix
 	ret
 
-	; ---- MOS FatFs calls (agon_mos::fs) -----------------------------------
+	; ---- MOS FatFs calls (agon::fs) -----------------------------------
 	;
 	; uint8_t agon_ffs_xxx(...): agon_mos_call, returning the FRESULT/status.
 	.section .text.agon_ffs,"ax",@progbits
@@ -161,7 +161,7 @@ _agon_mos_sysvars:
 	pop	ix
 	ret
 
-	; ---- Other MOS calls (agon_mos::mos) ------------------------------------
+	; ---- Other MOS calls (agon::mos) ------------------------------------
 	;
 	; Through agon_mos_call (HL, DE, BC = the first three arguments), each in
 	; its own section so that unused ones are dropped.

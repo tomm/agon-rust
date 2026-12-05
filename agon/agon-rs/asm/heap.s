@@ -6,7 +6,7 @@
 ; a growing heap was handed memory in use by the stack. This one also refuses
 ; to move the break above SP - _agon_stack_reserve (SP when sbrk is called),
 ; so malloc returns NULL and Rust reports an allocation failure instead. The
-; reserve is a variable (default 4 KiB) that agon_mos::set_stack_reserve sets.
+; reserve is a variable (default 4 KiB) that agon::set_stack_reserve sets.
 ; Being in the runtime archive, which precedes libagon.a, it replaces
 ; libagon.a's sbrk.
 ;

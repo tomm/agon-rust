@@ -4,7 +4,7 @@
 #![no_std]
 #![no_main]
 
-use agon_mos::{print, println};
+use agon::{print, println};
 use core::fmt::Write;
 use core::hint::black_box as bb;
 
@@ -119,14 +119,14 @@ fn c_ffi() {
         && bb(0u64).trailing_zeros() == 64 && bb(1u128 << 100).trailing_zeros() == 100);
     check("leading_zeros", bb(1u8).leading_zeros() == 7 && bb(1usize).leading_zeros() == 23
         && bb(1u32).leading_zeros() == 31 && bb(1u64).leading_zeros() == 63);
-    let sv = agon_mos::sysvars();
+    let sv = agon::sysvars();
     check("sysvars screen", sv.scr_cols > 0 && sv.scr_rows > 0 && sv.scr_width >= sv.scr_cols as u16);
     let t0 = sv.time;
     let mut spins = 0u32;
-    while agon_mos::sysvars().time == t0 && spins < 1_000_000 {
+    while agon::sysvars().time == t0 && spins < 1_000_000 {
         spins += 1;
     }
-    check("sysvars time advances", agon_mos::sysvars().time != t0);
+    check("sysvars time advances", agon::sysvars().time != t0);
     check("c_int is 24-bit", core::mem::size_of::<c_int>() == 3);
     unsafe {
         check("c abs", abs(bb(-1_000_000)) == 1_000_000);

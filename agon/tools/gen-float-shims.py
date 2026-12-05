@@ -3,7 +3,7 @@
 (__fadd, __dmul, __dcmp, __ftol, ...) as shims onto compiler_builtins'
 soft-float routines (__addsf3, __muldf3, __ledf2, __fixsfsi, ...).
 
-    tools/gen-float-shims.py > agon-mos/asm/float.s
+    tools/gen-float-shims.py > agon-rs/asm/float.s
 
 The backend passes helper operands in registers (see Z80CallingConv.td and
 RuntimeLibcalls.td in the LLVM fork; the conventions below were read off llc

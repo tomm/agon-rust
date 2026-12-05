@@ -32,7 +32,7 @@ else
 fi
 
 # AgonDev's binutils (rustc runs the assembler and linker; agon-rust-run runs objcopy), and
-# libagon.a/linker.conf, which agon-mos finds itself: the bundled copy, or $AGONDEV, or
+# libagon.a/linker.conf, which the agon crate finds itself: the bundled copy, or $AGONDEV, or
 # ~/.local/agondev.
 exports=()
 on_path="$(command -v ez80-none-elf-as || true)"

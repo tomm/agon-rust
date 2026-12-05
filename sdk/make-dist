@@ -10,7 +10,7 @@
 # ~/.local/agondev), and writes DIR/agon-rust-<date>-<commit>-x86_64-linux.tar.xz
 # (DIR defaults to dist/). Usage of the result: sdk/README.md (included as README.md).
 #
-# --no-agondev  leave AgonDev out; users then need it installed (env.sh looks in $AGONDEV)
+# --no-agondev  leave AgonDev out; users then need it installed ($AGONDEV or ~/.local/agondev)
 # --test        unpack the tarball in a temporary directory and build programs with it
 #               (a new project from agon-rust-new, and the smoke, asm, heap, mos and files
 #               examples) in a clean environment (no ~/.cargo, minimal PATH); runs them
@@ -147,7 +147,7 @@ cp "$d/template/.cargo/config.toml" "$d/examples/.cargo/"
 cp "$d/template/rust-toolchain.toml" "$d/examples/"
 mkdir -p "$d/bin"
 cp "$root/agon/tools/agon-rust-run" "$sdk/bin/agon-rust-new" "$d/bin/"
-cp "$sdk/env.sh" "$sdk/README.md" "$d/"
+cp "$sdk/install.sh" "$sdk/README.md" "$d/"
 
 {
     echo "agon-rust $version"
@@ -181,7 +181,12 @@ if [[ $run_test == 1 ]]; then
         $([[ $with_agondev == 0 ]] && echo AGONDEV="$agondev") \
         bash -euo pipefail -c '
             mkdir -p "$HOME"
-            . "'"$t/$name"'/env.sh"
+            # Install as a user would: run install.sh, then add what it prints to the
+            # environment. With rustup, cargo is then rustup'"'"'s, selecting agon-rust by the
+            # projects'"'"' rust-toolchain.toml.
+            out="$("'"$t/$name"'/install.sh")"
+            echo "$out"
+            eval "$(sed -n "s/^    export /export /p" <<<"$out")"
             # Runs `cargo run ARGS`, with an emulator (headless) checking that its output
             # contains $1; without, `cargo build ARGS` (cargo run would start the GUI one).
             expect() {

@@ -14,7 +14,7 @@ and inline assembly (`asm!`).
 
 | Path | What |
 | --- | --- |
-| `env.sh` | source this: puts the toolchain, AgonDev's binutils and `bin/` on `PATH`, sets `AGONDEV`, and registers the toolchain with rustup as `agon-rust` |
+| `install.sh` | run once: registers the toolchain with rustup as `agon-rust` and prints the `PATH` line to add to your shell's startup file |
 | `toolchain/` | `rustc` (built against CE-Programming's eZ80 LLVM fork) with `core`, `alloc` and `compiler_builtins` prebuilt for `ez80-agon-mos`, `cargo`, `rust-analyzer`, host `std` for build scripts, the library sources (for rust-analyzer) |
 | `agondev/` | the parts of [AgonDev](https://github.com/AgonPlatform/agondev) used: GNU binutils for `ez80-none-elf` (assembler, linker, `objcopy`, …), `libagon.a` and `linker.conf` (startup code, C library). Missing if the tarball was made with `--no-agondev`: then install AgonDev and set `AGONDEV` |
 | `agon-mos/` | runtime crate every program depends on: startup/exit, MOS calls, `print!`/`println!`, panic handler, global allocator, files and directories (`fs`, `io`, `env`), the runtime helpers the compiler calls |
@@ -28,10 +28,32 @@ and inline assembly (`asm!`).
 * x86-64 Linux with glibc at least as new as the build machine's, `libz`, `libstdc++`,
   `libzstd`.
 * A host C compiler/linker as `cc` (gcc or clang): cargo uses it for build scripts.
+* [rustup](https://rustup.rs) (recommended): it selects this toolchain in Agon projects,
+  for cargo and editors. Without it, this toolchain's `cargo` goes on `PATH`.
 * Optional, to run programs on the PC: [fab-agon-emulator](https://github.com/tomm/fab-agon-emulator)'s
   `agon-cli-emulator` and its MOS firmware (`mos_platform.bin`).
 
-The toolchain can live anywhere; `env.sh` finds it relative to itself.
+## Installing
+
+Unpack the tarball anywhere (e.g. `~/.local/agon-rust`) and run its `install.sh`:
+
+```sh
+$ ~/.local/agon-rust/install.sh
+agon-rust: registered /home/you/.local/agon-rust/toolchain with rustup as agon-rust
+...
+Add this to your shell's startup file (~/.bashrc, ~/.profile, ~/.zshrc, ...):
+
+    export PATH="/home/you/.local/agon-rust/bin:/home/you/.local/agon-rust/agondev/bin:$PATH"
+```
+
+and add that line to your shell's startup file. The first directory has `agon-rust-new`
+and `agon-rust-run` (the runner `cargo run` uses), the second AgonDev's binutils (rustc
+runs the assembler and linker); if you already have those on `PATH` from an AgonDev install,
+the first is enough. `agon-mos` finds `libagon.a` and `linker.conf` itself: the bundled copy,
+else `$AGONDEV`, else `~/.local/agondev`. Without rustup the line also has `toolchain/bin`.
+
+`install.sh` changes nothing but rustup's toolchain list. Run it again after moving the
+toolchain or unpacking a newer one (e.g. into the same place): it re-registers `agon-rust`.
 
 ## Projects
 
@@ -50,23 +72,19 @@ built into the target, and its `core`/`alloc` come prebuilt, so nothing else is 
 
 ### rustup and editors
 
-If rustup is installed, `env.sh` registers `toolchain/` with it as `agon-rust` (`rustup
-toolchain link agon-rust …/toolchain`), unless an `agon-rust` that still exists is
-registered already: then it says how to switch. In a project, whose `rust-toolchain.toml`
-names `agon-rust`, rustup's `cargo`, `rustc` and `rust-analyzer` are then this toolchain's,
-even in a shell that hasn't sourced `env.sh`.
+`install.sh` registers `toolchain/` with rustup as `agon-rust` (`rustup toolchain link
+agon-rust …/toolchain`). In a project, whose `rust-toolchain.toml` names `agon-rust`,
+rustup's `cargo`, `rustc` and `rust-analyzer` are then this toolchain's; elsewhere your
+default toolchain is unchanged.
 
 That is what editors need: have the editor start `rust-analyzer` from `PATH`, which is
 rustup's (e.g. `"rust-analyzer.server.path": "rust-analyzer"`, not a bundled or downloaded
 one), and in a project it runs this toolchain's, which knows the 24-bit target (a stock one
 panics on it), with this toolchain's sysroot.
-Building and running still need `env.sh`: `agon-mos`'s build script runs AgonDev's
-assembler, rustc its linker, and `cargo run` `agon-rust-run`.
 
 ## Quick start
 
 ```sh
-$ . /path/to/agon-rust/env.sh
 $ agon-rust-new mygame
 $ cd mygame
 $ cargo build --release
@@ -216,9 +234,7 @@ rejects the directives debug info needs.
 
 ## Things to know
 
-* The toolchain is a nightly-style compiler: `#![feature(...)]` works. `env.sh` puts this
-  `cargo` first on `PATH`; in another shell your normal Rust toolchain is unaffected (and
-  outside Agon projects, rustup's default toolchain is still used).
+* The toolchain is a nightly-style compiler: `#![feature(...)]` works.
 * No `std`, threads or atomics.
 * Programs must not be put in the same cargo workspace as crates for other targets: the
   config makes `ez80-agon-mos` the target of everything.

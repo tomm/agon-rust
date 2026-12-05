@@ -37,8 +37,15 @@ fn main() {
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=static:+whole-archive=agon_mos_rt");
 
+    // AgonDev: $AGONDEV, else the copy bundled next to this crate in the agon-rust toolchain
+    // tarball, else ~/.local/agondev.
+    let bundled = manifest.join("../agondev");
     let agondev = env::var("AGONDEV").map(PathBuf::from).unwrap_or_else(|_| {
-        PathBuf::from(env::var("HOME").unwrap()).join(".local/agondev")
+        if bundled.join("lib/libagon.a").exists() {
+            bundled
+        } else {
+            PathBuf::from(env::var("HOME").unwrap()).join(".local/agondev")
+        }
     });
     println!("cargo:rerun-if-env-changed=AGONDEV");
     println!("cargo:rustc-link-search=native={}", agondev.join("lib").display());

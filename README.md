@@ -11,7 +11,7 @@ AgonDev provides the assembler, linker, startup code and C library.
 | `rust/` | submodule: rustc with the target (branch `agon`) |
 | `llvm-compiler-ez80/` | submodule: the eZ80 LLVM fork with local fixes (branch `ce-z80`) |
 | `config/rust-bootstrap.toml` | rustc's build configuration |
-| `sdk/` | `make-dist` (packages the toolchain as a tarball), `docker-dist` (the same in a Debian 12 container) and the README, `env.sh`, `agon-rust-new` and project template that go into it |
+| `sdk/` | `make-dist` (packages the toolchain as a tarball), `docker-dist` (the same in a Debian 12 container) and the README, `install.sh`, `agon-rust-new` and project template that go into it |
 | `tools/` | `z80trace` (eZ80 tracer for debugging); `venv/` (Python virtualenv with cmake/ninja, created below) |
 
 To build Agon programs with a packaged toolchain instead, see `sdk/README.md` (it is the

@@ -17,10 +17,9 @@ and inline assembly (`asm!`).
 | `install.sh` | run once: registers the toolchain with rustup as `agon-rust` and prints the `PATH` line to add to your shell's startup file |
 | `toolchain/` | `rustc` (built against CE-Programming's eZ80 LLVM fork) with `core`, `alloc` and `compiler_builtins` prebuilt for `ez80-agon-mos`, `cargo`, `rust-analyzer`, host `std` for build scripts, the library sources (for rust-analyzer) |
 | `binutils/` | GNU Binutils 2.45 for the eZ80, as `ez80-none-elf-as`, `-ld`, `-objcopy`, … (unmodified; licence and source in `binutils/NOTICE`). Missing if the tarball was made with `--no-binutils`: then put GNU Binutils configured with `--target=z80-none-elf --program-prefix=ez80-none-elf-` on `PATH` (an [AgonDev](https://github.com/AgonPlatform/agondev) install has them) |
-| `agon-rs/` | the `agon` crate, the runtime every program depends on: startup/exit and the linker script, MOS calls, `print!`/`println!`, panic handler, global allocator, files and directories (`fs`, `io`, `env`), the runtime helpers the compiler calls |
 | `bin/agon-rust-new` | creates a new project |
 | `bin/agon-rust-run` | cargo runner: turns the linked ELF into a MOS `.bin` and runs it in fab-agon-emulator, or headless with `AGON_EMULATOR=agon-cli-emulator` (`AGON_SDCARD_IMG=1`: on a FAT SD card image; see Files) |
-| `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`), `files` (`agon::fs`), `mos` (`agon::mos`), `vdp` (`agon::vdp`: graphics, sprites, sound; needs fab-agon-emulator or an Agon) |
+| `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`), `files` (`agon::fs`), `mos` (`agon::mos`), `vdp` (`agon::vdp`: graphics, sprites, sound; needs fab-agon-emulator or an Agon); each depends on the `agon` crate (see "The agon crate") |
 | `VERSION` | the git commits this was built from |
 
 ## Requirements
@@ -28,6 +27,8 @@ and inline assembly (`asm!`).
 * x86-64 Linux with glibc at least as new as the build machine's, `libz`, `libstdc++`,
   `libzstd`.
 * A host C compiler/linker as `cc` (gcc or clang): cargo uses it for build scripts.
+* Network access the first time a project builds: cargo fetches the `agon` crate from
+  GitHub (see "The agon crate").
 * [rustup](https://rustup.rs) (recommended): it selects this toolchain in Agon projects,
   for cargo and editors. Without it, this toolchain's `cargo` goes on `PATH`.
 * Optional, to run programs on the PC: [fab-agon-emulator](https://github.com/tomm/fab-agon-emulator)'s
@@ -57,7 +58,7 @@ toolchain or unpacking a newer one (e.g. into the same place): it re-registers `
 
 `agon-rust-new` makes a project with:
 
-* `Cargo.toml`: the `agon` dependency (a path into this toolchain) and small-code
+* `Cargo.toml`: the `agon` dependency (see "The agon crate" below) and small-code
   profiles (`opt-level = "z"`, `lto = true`; `debug = false` for `dev`, as the eZ80 assembler
   can't take debug info).
 * `.cargo/config.toml`: `ez80-agon-mos` as the default target, and `agon-rust-run` as the
@@ -67,6 +68,24 @@ toolchain or unpacking a newer one (e.g. into the same place): it re-registers `
 
 The target's link settings (the `agon` crate's linker script, the memory layout) are built
 into the target, and its `core`/`alloc` come prebuilt, so nothing else is needed.
+
+### The agon crate
+
+Programs depend on the `agon` crate, the runtime: startup code and linker script, the
+helpers the compiler calls, `print!`/`println!`, the panic handler, the heap, files, MOS
+calls and the VDP. It lives in its own repository,
+[tomm/agon-rs](https://github.com/tomm/agon-rs) (MIT licence), and cargo fetches it from
+there the first time a project builds. Every commit to it is a release with a version tag;
+`agon-rust-new` puts in the newest one (or, if it cannot reach GitHub, the one this toolchain
+was built with, which the examples use):
+
+```toml
+agon = { git = "https://github.com/tomm/agon-rs.git", tag = "v0.1.0" }
+```
+
+To update, change the tag and run `cargo update -p agon` (`VERSION` says which one this
+toolchain was tested with; a much newer one may need a newer toolchain). `cargo doc --open`
+shows its documentation.
 
 ### rustup and editors
 

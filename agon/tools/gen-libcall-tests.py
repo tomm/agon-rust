@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generate an ADL-mode (ez80-agon-mos) test program for the runtime helpers the
-eZ80 LLVM backend calls (agon-rs/asm: int.s, int32.s, intmem.s, bits.s, float.s).
+eZ80 LLVM backend calls (../agon-rs/asm: int.s, int32.s, intmem.s, bits.s, float.s).
 
 Each test fills every register with a sentinel, loads the inputs into the
 registers the backend uses (see Z80CallingConv.td / RuntimeLibcalls.td in the
@@ -14,7 +14,7 @@ With a file argument, also writes the expected register states there as JSON
 program has only every Nth test from the Kth (all of them do not fit in memory
 at once); the tests and their numbers are the same whatever the split.
 
-Prints the assembly (a `_main` called by the startup code, agon-rs/asm/crt0.s) on stdout.
+Prints the assembly (a `_main` called by the startup code, ../agon-rs/asm/crt0.s) on stdout.
 """
 import random
 import sys
@@ -136,7 +136,7 @@ I64_CLOBBER = ("BCU",)
 # it into S with this (buildSCMP).
 SETFLAG = ("call pe, __setflag",)
 
-# ---- bit counting and reversal (agon-rs/asm/bits.s) ----
+# ---- bit counting and reversal (../agon-rs/asm/bits.s) ----
 def ctz(v, bits):
     return next((i for i in range(bits) if v >> i & 1), bits)
 for helper, bits, group in (("__bcttz", 8, "A"), ("__scttz", 16, "HL"), ("__icttz", 24, "UHL"),
@@ -340,7 +340,7 @@ for a, b in pairs(64, 5) + [(v, v) for v in vals(64, 2)]:
 for a in vals(64, 2):
     test("__llcmpzero", [("BC:UDE:UHL", a)], [], flags={"Z": a == 0, "S": a >> 63 == 1})
 
-# ---- floating point (agon-rs/asm/float.s; cases in tools/float_cases.py) ----
+# ---- floating point (../agon-rs/asm/float.s; cases in tools/float_cases.py) ----
 import importlib.util, os
 _spec = importlib.util.spec_from_file_location(
     "float_cases", os.path.join(os.path.dirname(os.path.abspath(__file__)), "float_cases.py"))

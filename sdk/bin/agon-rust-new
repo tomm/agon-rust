@@ -18,5 +18,13 @@ if [[ -e "$dir" ]]; then
 fi
 mkdir -p "$dir"
 cp -r "$sdk/template/." "$dir/"
-sed -i -e "s|@NAME@|$(basename "$dir")|" -e "s|@AGON@|$sdk/agon-rs|" "$dir/Cargo.toml"
-echo "Created $dir. Build with: cd $dir && cargo build --release"
+# The agon dependency: the newest release tag of the agon-rs repository; without git or a
+# network connection, the one this toolchain was built with (make-dist put it in the template).
+tag="$(git ls-remote --tags --refs https://github.com/tomm/agon-rs.git 'v*' 2>/dev/null |
+    sed -n 's|.*refs/tags/\(v[0-9]*\.[0-9]*\.[0-9]*\)$|\1|p' | sort -V | tail -1 || true)"
+if [[ -z "$tag" ]]; then
+    tag="$(sed -n 's|^agon = .*tag = "\(v[^"]*\)".*|\1|p' "$dir/Cargo.toml")"
+    echo "agon-rust-new: could not list agon-rs's tags; using agon $tag, this toolchain's" >&2
+fi
+sed -i -e "s|@NAME@|$(basename "$dir")|" -e "s|^\(agon = .*tag = \)\"[^\"]*\"|\1\"$tag\"|" "$dir/Cargo.toml"
+echo "Created $dir (agon $tag). Build with: cd $dir && cargo build --release"

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Build the generated libcall test program (tools/gen-libcall-tests.py) against the
-# runtime's assembly (agon-rs/asm/*.s: startup code and helpers), linked the way
+# runtime's assembly (../agon-rs/asm/*.s: startup code and helpers), linked the way
 # ez80-agon-mos programs are, and run it in the Agon CLI emulator. Prints
 # "DONE <n>" when finished; any "F<k>:<helper>" before it is a failing test.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-rt="$here/../agon-rs"
+rt="$here/../../agon-rs"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 # The float helpers call compiler_builtins' soft-float routines: use the target's prebuilt

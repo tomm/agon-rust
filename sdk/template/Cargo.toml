@@ -4,7 +4,9 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-agon = { path = "@AGON@" }
+# The runtime: agon-rust-new puts in the newest release tag (vX.Y.Z; every commit to agon-rs
+# is one). To update later, change the tag and run `cargo update -p agon`.
+agon = { git = "https://github.com/tomm/agon-rs.git", tag = "@AGON_TAG@" }
 
 # Small code: without LTO, core::fmt makes even small programs large. No debug info: the
 # eZ80 assembler can't take it.

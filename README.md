@@ -8,7 +8,8 @@ runtime.
 
 | Where | What |
 | --- | --- |
-| `agon/` | runtime crate `agon` (in `agon/agon-rs`), examples, test tools; its `README.md` explains how the target works and lists every change made |
+| `agon/` | examples and test tools; its `README.md` explains how the target works and lists every change made |
+| `agon-rs/` | submodule: the runtime crate `agon` ([tomm/agon-rs](https://github.com/tomm/agon-rs), branch `main`; MIT) that every program depends on |
 | `rust/` | submodule: rustc with the target (branch `agon`) |
 | `llvm-compiler-ez80/` | submodule: the eZ80 LLVM fork with local fixes (branch `ce-z80`) |
 | `config/rust-bootstrap.toml` | rustc's build configuration |
@@ -57,11 +58,13 @@ git submodule update --init
 
 Not `--recursive`: rust's own submodules are fetched by its bootstrap as needed. The
 submodules are the `agon` branch of
-[tomm/rust](https://github.com/tomm/rust/tree/agon) and the `ce-z80` branch of
-[tomm/llvm-project](https://github.com/tomm/llvm-project/tree/ce-z80), with SSH URLs
-(`git@github.com:…`); without a GitHub SSH key, switch them to HTTPS first:
+[tomm/rust](https://github.com/tomm/rust/tree/agon), the `ce-z80` branch of
+[tomm/llvm-project](https://github.com/tomm/llvm-project/tree/ce-z80) and the `main` branch
+of [tomm/agon-rs](https://github.com/tomm/agon-rs), with SSH URLs (`git@github.com:…`);
+without a GitHub SSH key, switch them to HTTPS first:
 `git config submodule.rust.url https://github.com/tomm/rust.git`, likewise
-`llvm-compiler-ez80` (`https://github.com/tomm/llvm-project.git`).
+`llvm-compiler-ez80` (`https://github.com/tomm/llvm-project.git`) and `agon-rs`
+(`https://github.com/tomm/agon-rs.git`).
 
 ### 2. Binutils
 
@@ -180,5 +183,11 @@ older distributions, use `sdk/docker-dist` (see "Building the tarball in docker"
 * rustc or `rust/library`: rebuild rustc (step 4, which also rebuilds the target's
   `core`/`alloc`), then `rm -rf agon/target` (and `cargo clean` in other projects): cargo
   does not notice a rebuilt compiler with the same version.
-* Commit inside each submodule on its branch (`agon`, `ce-z80`), then commit the submodule
-  pointers in this repository.
+* Commit inside each submodule on its branch (`agon`, `ce-z80`, `main` for `agon-rs`), then
+  commit the submodule pointers in this repository. Push the submodule first: the tarball's
+  examples fetch `agon-rs` from GitHub at the submodule's tag (`make-dist` warns if it is not
+  pushed), and new projects at its newest tag.
+* `agon-rs`: every commit is a release, tagged by its hooks; after `git submodule update
+  --init`, enable them in `agon-rs` with `git config core.hooksPath .githooks` and
+  `git config push.followTags true` (see `agon-rs/README.md`). `make-dist` refuses an
+  untagged `agon-rs` commit.

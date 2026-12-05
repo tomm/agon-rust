@@ -5,9 +5,9 @@
 #
 # Takes the stage1 rustc built in rust/ (./x build --stage 1 compiler/rustc library) with
 # the prebuilt ez80-agon-mos core/alloc in its sysroot, the bootstrap's cargo, the standard
-# library sources (for rust-analyzer), the agon runtime crate (agon-rs)
-# and examples from agon/, and the eZ80 GNU binutils (from tools/build-binutils, or
-# $AGON_BINUTILS), and writes DIR/agon-rust-<date>-<commit>-x86_64-linux.tar.xz
+# library sources (for rust-analyzer), the examples from agon/ (their agon dependency becomes
+# the agon-rs repository at the submodule's release tag), and
+# the eZ80 GNU binutils (from tools/build-binutils, or $AGON_BINUTILS), and writes DIR/agon-rust-<date>-<commit>-x86_64-linux.tar.xz
 # (DIR defaults to dist/). Usage of the result: sdk/README.md (included as README.md).
 #
 # --no-binutils leave the binutils out; users then need ez80-none-elf-as etc. on PATH
@@ -52,11 +52,19 @@ compgen -G "$stage1/lib/rustlib/ez80-agon-mos/lib/libcore-*.rlib" >/dev/null ||
 [[ -x "$cargo_bin" ]] || die "no bootstrap cargo at $cargo_bin"
 [[ $with_binutils == 0 || -x "$binutils/bin/ez80-none-elf-as" ]] ||
     die "no binutils in $binutils: run tools/build-binutils (or set AGON_BINUTILS, or --no-binutils)"
-for repo in "$root" "$root/rust" "$root/llvm-compiler-ez80"; do
+for repo in "$root" "$root/rust" "$root/llvm-compiler-ez80" "$root/agon-rs"; do
     if [[ -n "$(git -C "$repo" status --porcelain --untracked-files=no)" ]]; then
         echo "make-dist: warning: $repo has uncommitted changes" >&2
     fi
 done
+# The examples get the agon crate from its repository at the submodule's release tag (every
+# agon-rs commit has one, see its .githooks); new projects get the newest tag, or this one
+# offline. The tag has to be pushed.
+agon_repo=https://github.com/tomm/agon-rs.git
+agon_tag="$(git -C "$root/agon-rs" describe --exact-match --tags --match 'v*' HEAD 2>/dev/null)" ||
+    die "agon-rs's commit has no release tag (enable its hooks: git config core.hooksPath .githooks)"
+git ls-remote --exit-code --tags "$agon_repo" "refs/tags/$agon_tag" >/dev/null 2>&1 ||
+    echo "make-dist: warning: agon-rs's tag $agon_tag is not on GitHub: push it (git push --follow-tags)" >&2
 # The rustc in stage1 must have been built from the current sources.
 if [[ -n "$(find "$root/rust/compiler" "$root/rust/library" -newer "$stage1/bin/rustc" -name '*.rs' -print -quit)" ]]; then
     echo "make-dist: warning: rust/ sources are newer than the stage1 rustc; rebuild it?" >&2
@@ -125,11 +133,13 @@ Built with tools/build-binutils in https://github.com/tomm/agon-rust:
 NOTICE
 fi
 
-echo "make-dist: runtime, examples, tools" >&2
-copy_tracked "$root/agon" agon-rs "$d"
+echo "make-dist: examples, tools" >&2
 mkdir -p "$d/examples"
 for ex in hello smoke floats asm heap files mos vdp; do
     copy_tracked "$root/agon/examples" "$ex" "$d/examples"
+    sed -i "s|^agon = { path = \"[./]*/agon-rs\" }|agon = { git = \"$agon_repo\", tag = \"$agon_tag\" }|" \
+        "$d/examples/$ex/Cargo.toml"
+    grep -q "tag = \"$agon_tag\"" "$d/examples/$ex/Cargo.toml" || die "examples/$ex/Cargo.toml: no agon path dependency to replace"
 done
 # The examples workspace: agon/'s profiles, with the examples as members.
 sed -e 's|^members = .*|members = ["hello", "smoke", "floats", "asm", "heap", "files", "mos", "vdp"]|' \
@@ -139,6 +149,7 @@ copy_tracked "$sdk" template "$d"
 for f in Cargo.toml .cargo/config.toml rust-toolchain.toml; do
     [[ -f "$d/template/$f" ]] || die "sdk/template/$f is not tracked by git (only tracked files are packaged): git add it"
 done
+sed -i "s|@AGON_TAG@|$agon_tag|" "$d/template/Cargo.toml"
 mkdir -p "$d/examples/.cargo"
 cp "$d/template/.cargo/config.toml" "$d/examples/.cargo/"
 cp "$d/template/rust-toolchain.toml" "$d/examples/"
@@ -151,6 +162,7 @@ cp "$sdk/install.sh" "$sdk/README.md" "$d/"
     echo "rust-agon             $(git -C "$root" rev-parse HEAD)"
     echo "rust (agon)           $(git -C "$root/rust" rev-parse HEAD)"
     echo "llvm-compiler-ez80    $(git -C "$root/llvm-compiler-ez80" rev-parse HEAD)"
+    echo "agon-rs               $agon_tag ($(git -C "$root/agon-rs" rev-parse HEAD))"
     echo "rustc                 $("$stage1/bin/rustc" --version)"
     echo "cargo                 $("$cargo_bin" --version)"
     [[ $with_binutils == 1 ]] && echo "binutils              $("$binutils/bin/ez80-none-elf-as" --version | head -1)"

@@ -6,3 +6,7 @@
 	path = llvm-compiler-ez80
 	url = git@github.com:tomm/llvm-project.git
 	branch = ce-z80
+[submodule "agon-rs"]
+	path = agon-rs
+	url = git@github.com:tomm/agon-rs.git
+	branch = main

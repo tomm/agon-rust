@@ -4,11 +4,11 @@
 #
 #   sdk/docker-dist [make-dist arguments; default --test]
 #
-# Needs only docker and network access (Debian packages, AgonDev, binutils, rust's stage0
-# and crates). Builds this working tree in the container, into build-docker/ (gitignored;
+# Needs only docker and network access (Debian packages, binutils, rust's stage0 and
+# crates). Builds this working tree in the container, into build-docker/ (gitignored;
 # about 13 GB), apart from the host's own builds: LLVM, rustc and rust-analyzer. AgonDev's
-# libagon.a and linker.conf come from a pinned AgonDev release, its binutils are built from
-# the GNU release (AgonDev's own need glibc 2.38); see docker/Dockerfile. Then runs
+# binutils are built from the GNU release (AgonDev's own need glibc 2.38); see
+# docker/Dockerfile. Then runs
 # make-dist, which writes dist/agon-rust-<date>-<commit>-x86_64-linux.tar.xz; without
 # arguments, with --test (it builds programs with the tarball; there is no emulator to run
 # them). The first run takes about an hour; later ones rebuild only what changed.

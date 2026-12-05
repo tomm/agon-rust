@@ -1,5 +1,5 @@
 //! Heap allocation (`alloc`: `Box`, `Vec`, `String`, collections, `Rc`) through the agon crate's
-//! global allocator (AgonDev's malloc). Every check prints `ok` or `FAIL`; `black_box` keeps
+//! global allocator (`agon::Heap`). Every check prints `ok` or `FAIL`; `black_box` keeps
 //! the work at run time.
 
 #![no_std]
@@ -181,7 +181,7 @@ pub extern "C" fn main() -> isize {
     check("200 KB", big.len() == 200_000 && sampled(&big, 0xA5));
     drop(big);
     let again = vec![1u8; bb(150_000)];
-    // (malloc splits a free block and hands out its tail)
+    // (the freed block went back to the unused space at the top, where this one starts)
     let again_at = again.as_ptr() as usize;
     check("reuse freed", (big_ptr as usize..big_ptr as usize + 200_000).contains(&again_at));
     drop(again);
@@ -207,7 +207,7 @@ pub extern "C" fn main() -> isize {
     let sp = &total as *const usize as usize;
     let top = chunks.iter().map(|c| c.as_ptr() as usize + c.len()).max().unwrap_or(0);
     println!("heap full after {} KiB; highest block end {:x}, SP {:x}", total / 1024, top, sp);
-    // Stops within one chunk of SP - RESERVE, and never closer. (sbrk sees SP a few call
+    // Stops within one chunk of SP - RESERVE, and never closer. (The heap sees SP a few call
     // frames below this one, hence the extra 1 KiB.)
     check("heap full", top + RESERVE <= sp && sp - top < RESERVE + 16 * 1024 + 1024 && total > 150 * 1024);
     check("heap intact", chunks.iter().all(|c| sampled(c, 0x5A)));

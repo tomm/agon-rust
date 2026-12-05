@@ -31,23 +31,20 @@ else
     notes+=("cargo and rustc")
 fi
 
-# AgonDev's binutils (rustc runs the assembler and linker; agon-rust-run runs objcopy), and
-# libagon.a/linker.conf, which the agon crate finds itself: the bundled copy, or $AGONDEV, or
-# ~/.local/agondev.
-exports=()
+# AgonDev's binutils (rustc runs the assembler and linker; agon-rust-run runs objcopy): the
+# bundled copy, or $AGONDEV's, or ~/.local/agondev's.
 on_path="$(command -v ez80-none-elf-as || true)"
 if [[ -x "$sdk/agondev/bin/ez80-none-elf-as" ]]; then
     paths+=("$sdk/agondev/bin")
     notes+=("AgonDev's binutils (bundled)")
 else
     agondev="${AGONDEV:-$HOME/.local/agondev}"
-    if [[ ! -f "$agondev/lib/libagon.a" || ! -f "$agondev/config/linker.conf" ]]; then
+    if [[ ! -x "$agondev/bin/ez80-none-elf-as" ]]; then
         say "warning: no AgonDev at $agondev (this toolchain was packaged without it): install" >&2
         say "AgonDev (https://github.com/AgonPlatform/agondev) there, or set AGONDEV, and run this again" >&2
     fi
     paths+=("$agondev/bin")
     notes+=("AgonDev's binutils")
-    [[ "$agondev" == "$HOME/.local/agondev" ]] || exports+=("export AGONDEV=\"$agondev\"")
 fi
 
 command -v cc >/dev/null 2>&1 || say "warning: no C compiler as cc: cargo needs one to link build scripts" >&2
@@ -55,7 +52,6 @@ command -v cc >/dev/null 2>&1 || say "warning: no C compiler as cc: cargo needs 
 echo
 echo "Add this to your shell's startup file (~/.bashrc, ~/.profile, ~/.zshrc, ...):"
 echo
-for e in "${exports[@]}"; do echo "    $e"; done
 echo "    export PATH=\"$(IFS=:; echo "${paths[*]}"):\$PATH\""
 echo
 echo "The directories hold:"

@@ -8,20 +8,8 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
         xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
-# AgonDev, assembled in /opt/agondev: libagon.a and linker.conf from an AgonDev release, and
-# GNU Binutils for z80-none-elf built here, named ez80-none-elf-* as in AgonDev (the
-# release's own binutils need glibc 2.38).
-ARG AGONDEV=v0.21
-ARG AGONDEV_SHA256=9996317f9ffe5c418888e632c500044bce5264a5763fc5844dbae9438fdd8818
-RUN mkdir /tmp/ad && cd /tmp/ad \
-    && curl -fsSLO "https://github.com/AgonPlatform/agondev/releases/download/${AGONDEV}/agondev-linux_x86_64.tar.gz" \
-    && echo "${AGONDEV_SHA256}  agondev-linux_x86_64.tar.gz" | sha256sum -c - \
-    && tar -xzf agondev-linux_x86_64.tar.gz ./agondev/lib/libagon.a ./agondev/config/linker.conf \
-    && mkdir -p /opt/agondev/lib /opt/agondev/config \
-    && cp agondev/lib/libagon.a /opt/agondev/lib/ \
-    && cp agondev/config/linker.conf /opt/agondev/config/ \
-    && cd / && rm -rf /tmp/ad
-
+# AgonDev's binutils in /opt/agondev/bin: GNU Binutils for z80-none-elf built here, named
+# ez80-none-elf-* as in AgonDev (the AgonDev release's own binutils need glibc 2.38).
 ARG BINUTILS=2.45
 ARG BINUTILS_SHA256=c50c0e7f9cb188980e2cc97e4537626b1672441815587f1eab69d2a1bfbef5d2
 RUN mkdir /tmp/bu && cd /tmp/bu \

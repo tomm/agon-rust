@@ -1,6 +1,6 @@
 # Build for the Agon Light (MOS, eZ80 in ADL mode) with the stage1 rustc from ../rust; see
-# tools/env.sh. The target's link arguments (AgonDev's linker.conf and libagon.a) are part of
-# the target, and its core/alloc are prebuilt in the stage1 sysroot.
+# tools/env.sh. The target's link arguments (the agon crate's linker script) are part of the
+# target, and its core/alloc are prebuilt in the stage1 sysroot.
 
 [build]
 target = "ez80-agon-mos"

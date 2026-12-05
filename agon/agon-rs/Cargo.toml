@@ -10,7 +10,7 @@ default = ["panic-handler", "global-allocator", "alloc"]
 # The fs module (a File owns its FatFs FIL on the heap) and the parts of io/env that return
 # owned data; needs a global allocator, ours or the program's.
 alloc = []
-# Make agon::Malloc (AgonDev's malloc/free) the #[global_allocator], for `alloc`.
+# Make agon::Heap the #[global_allocator], for `alloc`.
 global-allocator = []
 # Provide a #[panic_handler] that prints the panic and exits to MOS.
 panic-handler = []

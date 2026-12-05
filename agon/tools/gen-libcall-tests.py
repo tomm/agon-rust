@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Generate an ADL-mode (ez80-agon-mos) test program for the runtime helpers the
-eZ80 LLVM backend calls: agon-rs/asm/libcalls.s and float.s plus AgonDev's
-libagon.a.
+eZ80 LLVM backend calls (agon-rs/asm: int.s, int32.s, intmem.s, bits.s, float.s).
 
 Each test fills every register with a sentinel, loads the inputs into the
 registers the backend uses (see Z80CallingConv.td / RuntimeLibcalls.td in the
@@ -11,13 +10,17 @@ and IY still holds what it held before the call: the backend assumes libcalls
 preserve everything but their result (flags excepted). On a mismatch it prints
 "F<n>:<helper>=<saved registers in hex> "; at the end "DONE <count>".
 With a file argument, also writes the expected register states there as JSON
-(for tools/test-libcalls to explain failures).
+(for tools/test-libcalls to explain failures). With a second argument K/N, the
+program has only every Nth test from the Kth (all of them do not fit in memory
+at once); the tests and their numbers are the same whatever the split.
 
-Prints the assembly (a `_main` called by AgonDev's startup code) on stdout.
+Prints the assembly (a `_main` called by the startup code, agon-rs/asm/crt0.s) on stdout.
 """
 import random
+import sys
 
 random.seed(2412)
+PART, PARTS = map(int, sys.argv[2].split("/")) if len(sys.argv) > 2 else (0, 1)
 
 M8, M16, M24, M32, M64 = (1 << 8) - 1, (1 << 16) - 1, (1 << 24) - 1, (1 << 32) - 1, (1 << 64) - 1
 
@@ -49,6 +52,7 @@ GROUPS = {
     "E:UHL": ["L", "H", "HLU", "E"], "A:UBC": ["C", "B", "BCU", "A"],
     "BC:UDE:UHL": ["L", "H", "HLU", "E", "D", "DEU", "C", "B"],
     "UDE:UHL": ["L", "H", "HLU", "E", "D", "DEU"],
+    "UIY:UBC": ["C", "B", "BCU", "IYL", "IYH", "IYU"],
 }
 
 def put(state, group, value):
@@ -68,7 +72,7 @@ def test(helper, inputs, results, stack=(), flags=None, clobber=(), after=()):
     always emits right after the call (e.g. `call pe, __setflag`)."""
     global n
     n += 1
-    names[n] = helper
+    first = len(out)
     pre = {r: random.randrange(256) for r in CHECKED}
     for g, v in inputs:
         put(pre, g, v)
@@ -102,6 +106,10 @@ def test(helper, inputs, results, stack=(), flags=None, clobber=(), after=()):
     emit(f"\tjp next_{n}")
     emit(f"fail_{n}:\n\tld hl, {n}\n\tld de, name_{n}\n\tcall print_fail")
     emit(f"next_{n}:")
+    if n % PARTS == PART:
+        names[n] = helper
+    else:
+        del out[first:]
 
 def vals(bits, k=6):
     m = (1 << bits) - 1
@@ -120,11 +128,15 @@ def pairs(bits, k=8, nonzero_b=False):
 def unary(bits, k=6):
     return vals(bits, k)
 
+# The top 16 bits of a 64-bit result are in BC, so nothing live can be in UBC
+# across the call: its upper byte may be clobbered.
+I64_CLOBBER = ("BCU",)
+
 # Signed compare helpers leave "less than" as S xor V; the backend always folds
 # it into S with this (buildSCMP).
 SETFLAG = ("call pe, __setflag",)
 
-# ---- count trailing zeros (agon-rs/asm/libcalls.s) ----
+# ---- bit counting and reversal (agon-rs/asm/bits.s) ----
 def ctz(v, bits):
     return next((i for i in range(bits) if v >> i & 1), bits)
 for helper, bits, group in (("__bcttz", 8, "A"), ("__scttz", 16, "HL"), ("__icttz", 24, "UHL"),
@@ -132,6 +144,22 @@ for helper, bits, group in (("__bcttz", 8, "A"), ("__scttz", 16, "HL"), ("__ictt
                             ("__llcttz", 64, "BC:UDE:UHL")):
     for a in vals(bits, 3) + [1 << random.randrange(bits) for _ in range(4)]:
         test(helper, [(group, a)], [("A", ctz(a, bits))])
+def clz(v, bits):
+    return bits - v.bit_length()
+def rev(v, bits):
+    return int(format(v, f"0{bits}b")[::-1], 2)
+def bswap(v, bits):
+    return int.from_bytes(v.to_bytes(bits // 8, "little"), "big")
+WIDTHS = (("b", 8, "A"), ("s", 16, "HL"), ("i", 24, "UHL"), ("l", 32, "E:UHL"),
+          ("i48", 48, "UDE:UHL"), ("ll", 64, "BC:UDE:UHL"))
+for p, bits, group in WIDTHS:
+    clob = I64_CLOBBER if bits == 64 else ()
+    for a in vals(bits, 3) + [1 << random.randrange(bits) for _ in range(3)]:
+        test(f"__{p}ctlz", [(group, a)], [("A", clz(a, bits))], clobber=clob)
+        test(f"__{p}popcnt", [(group, a)], [("A", bin(a).count("1"))], clobber=clob)
+        test(f"__{p}bitrev", [(group, a)], [(group, rev(a, bits))], clobber=clob)
+        if bits >= 32:
+            test(f"__{p}bswap", [(group, a)], [(group, bswap(a, bits))], clobber=clob)
 
 # ---- 8-bit ----
 for helper, f in (("__bshl", lambda a, b: (a << b) & M8),
@@ -205,6 +233,8 @@ for helper, f in (("__ishl", lambda a, b: (a << b) & M24),
         test(helper, [("UHL", a), ("C", b)], [("UHL", f(a, b))])
 for a in vals(24, 2):
     test("__icmpzero", [("UHL", a)], [], flags={"Z": a == 0, "S": a >> 23 == 1})
+for a in unary(24, 3):
+    test("__itol", [("UHL", a)], [("E:UHL", s(a, 24) & M32)])
 
 # ---- 32-bit (E:UHL op A:UBC) ----
 for helper, f, signed, nz in (("__ladd", lambda a, b: (a + b) & M32, False, False),
@@ -239,10 +269,40 @@ for a, b in pairs(32, 6) + [(v, v) for v in vals(32, 2)]:
 for a in vals(32, 2):
     test("__lcmpzero", [("E:UHL", a)], [], flags={"Z": a == 0, "S": a >> 31 == 1})
 
+# ---- 48-bit (UDE:UHL op UIY:UBC) ----
+M48 = (1 << 48) - 1
+for helper, f, signed, nz in (("__i48add", lambda a, b: (a + b) & M48, False, False),
+                              ("__i48sub", lambda a, b: (a - b) & M48, False, False),
+                              ("__i48and", lambda a, b: a & b, False, False),
+                              ("__i48or", lambda a, b: a | b, False, False),
+                              ("__i48xor", lambda a, b: a ^ b, False, False),
+                              ("__i48mulu", lambda a, b: (a * b) & M48, False, False),
+                              ("__i48divu", lambda a, b: a // b, False, True),
+                              ("__i48remu", lambda a, b: a % b, False, True),
+                              ("__i48divs", lambda a, b: tdiv(s(a, 48), s(b, 48)) & M48, True, True),
+                              ("__i48rems", lambda a, b: trem(s(a, 48), s(b, 48)) & M48, True, True)):
+    for a, b in pairs(48, 5, nonzero_b=nz):
+        if signed and s(a, 48) == -(1 << 47) and s(b, 48) == -1:
+            continue
+        test(helper, [("UDE:UHL", a), ("UIY:UBC", b)], [("UDE:UHL", f(a, b))])
+for helper, f in (("__i48not", lambda a: ~a & M48), ("__i48neg", lambda a: -a & M48),
+                  ("__i48add_1", lambda a: (a + 1) & M48), ("__i48sub_1", lambda a: (a - 1) & M48)):
+    for a in unary(48, 3):
+        test(helper, [("UDE:UHL", a)], [("UDE:UHL", f(a))])
+for helper, f in (("__i48shl", lambda a, b: (a << b) & M48),
+                  ("__i48shru", lambda a, b: a >> b),
+                  ("__i48shrs", lambda a, b: (s(a, 48) >> b) & M48)):
+    for a in vals(48, 3):
+        b = random.randrange(48)
+        test(helper, [("UDE:UHL", a), ("C", b)], [("UDE:UHL", f(a, b))])
+for a, b in pairs(48, 5) + [(v, v) for v in vals(48, 2)]:
+    test("__i48cmpu", [("UDE:UHL", a), ("UIY:UBC", b)], [], flags={"Z": a == b, "C": a < b})
+    test("__i48cmps", [("UDE:UHL", a), ("UIY:UBC", b)], [], after=SETFLAG,
+         flags={"S": s(a, 48) < s(b, 48)})
+for a in vals(48, 2):
+    test("__i48cmpzero", [("UDE:UHL", a)], [], flags={"Z": a == 0, "S": a >> 47 == 1})
+
 # ---- 64-bit (BC:UDE:UHL op stack) ----
-# The top 16 bits of a 64-bit result are in BC, so nothing live can be in UBC
-# across the call: its upper byte may be clobbered.
-I64_CLOBBER = ("BCU",)
 def slots64(v):
     return [v & M24, (v >> 24) & M24, (v >> 48) & M16]
 
@@ -268,7 +328,8 @@ for helper, f in (("__llshl", lambda a, b: (a << b) & M64),
         b = random.randrange(64)
         test(helper, [("BC:UDE:UHL", a)], [("BC:UDE:UHL", f(a, b))], stack=[b],
              clobber=I64_CLOBBER)
-for helper, f in (("__llnot", lambda a: ~a & M64), ("__llneg", lambda a: -a & M64)):
+for helper, f in (("__llnot", lambda a: ~a & M64), ("__llneg", lambda a: -a & M64),
+                  ("__lladd_1", lambda a: (a + 1) & M64), ("__llsub_1", lambda a: (a - 1) & M64)):
     for a in unary(64, 3):
         test(helper, [("BC:UDE:UHL", a)], [("BC:UDE:UHL", f(a))], clobber=I64_CLOBBER)
 for a, b in pairs(64, 5) + [(v, v) for v in vals(64, 2)]:
@@ -318,7 +379,7 @@ _main:
 out += body
 emit(f"""	ld	hl, done_msg
 	call	print_str
-	ld	hl, {n}
+	ld	hl, {len(names)}
 	call	print_num
 	ld	a, 13
 	rst.lil	0x10
@@ -429,7 +490,7 @@ r_ix:	.skip 3
 r_iy:	.skip 3""")
 print("\n".join(out))
 
-import json, sys
+import json
 if len(sys.argv) > 1:
     with open(sys.argv[1], "w") as f:
         json.dump(expect, f)

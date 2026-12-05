@@ -6,11 +6,12 @@
 # Takes the stage1 rustc built in rust/ (./x build --stage 1 compiler/rustc library) with
 # the prebuilt ez80-agon-mos core/alloc in its sysroot, the bootstrap's cargo, the standard
 # library sources (for rust-analyzer), the agon runtime crate (agon-rs)
-# and examples from agon/, and the needed parts of AgonDev ($AGONDEV, default
-# ~/.local/agondev), and writes DIR/agon-rust-<date>-<commit>-x86_64-linux.tar.xz
+# and examples from agon/, and AgonDev's binutils ($AGONDEV/bin, default
+# ~/.local/agondev/bin), and writes DIR/agon-rust-<date>-<commit>-x86_64-linux.tar.xz
 # (DIR defaults to dist/). Usage of the result: sdk/README.md (included as README.md).
 #
-# --no-agondev  leave AgonDev out; users then need it installed ($AGONDEV or ~/.local/agondev)
+# --no-agondev  leave the binutils out; users then need AgonDev installed ($AGONDEV or
+#               ~/.local/agondev)
 # --test        unpack the tarball in a temporary directory and build programs with it
 #               (a new project from agon-rust-new, and the smoke, asm, heap, mos and files
 #               examples) in a clean environment (no ~/.cargo, minimal PATH); runs them
@@ -109,22 +110,15 @@ find "$tc/lib/rustlib/$host" -name '*.so' -exec strip --strip-debug {} +
 copy_tracked "$root/rust" library "$tc/lib/rustlib/src/rust"
 
 if [[ $with_agondev == 1 ]]; then
-    echo "make-dist: AgonDev parts" >&2
-    mkdir -p "$d/agondev/bin" "$d/agondev/lib" "$d/agondev/config"
+    echo "make-dist: AgonDev's binutils" >&2
+    mkdir -p "$d/agondev/bin"
     for t in as ld ld.bfd objcopy objdump ar ranlib nm size readelf strip addr2line strings; do
         cp "$agondev/bin/ez80-none-elf-$t" "$d/agondev/bin/"
     done
-    cp "$agondev/lib/libagon.a" "$d/agondev/lib/"
-    cp "$agondev/config/linker.conf" "$d/agondev/config/"
     cat > "$d/agondev/NOTICE" <<'NOTICE'
-These files come from AgonDev (https://github.com/AgonPlatform/agondev), which contains code
-from AgDev (https://github.com/pcawte/AgDev), an extension of the CE-Programming toolchain
-(https://github.com/CE-Programming/toolchain) for the Agon:
-
-* bin/: GNU Binutils for ez80-none-elf (GPL-3.0-or-later; sources at
-  https://www.gnu.org/software/binutils/ and in the AgonDev project).
-* lib/libagon.a, config/linker.conf: AgonDev's C runtime and linker script; see the AgonDev,
-  AgDev and CE-Programming toolchain repositories for their licenses and sources.
+bin/: GNU Binutils for ez80-none-elf, as AgonDev (https://github.com/AgonPlatform/agondev)
+ships them (GPL-3.0-or-later; sources at https://www.gnu.org/software/binutils/ and in the
+AgonDev project).
 NOTICE
 fi
 

@@ -2,8 +2,8 @@
 
 A `no_std` Rust toolchain for Agon MOS programs, for x86-64 Linux. The target is
 `ez80-agon-mos`: the eZ80 in ADL mode, with 24-bit `usize` and pointers and a flat address
-space (programs load at `0x040000` and have up to 448 KiB). Programs use AgonDev's startup
-code and `libagon.a` (its C library can be called too).
+space (programs load at `0x040000` and have up to 448 KiB). The `agon` crate is the runtime:
+startup code, the helpers the compiler calls, the heap. Of AgonDev only the binutils are used.
 
 You get `core` and `alloc` (no `std`), `core::fmt` printing, a heap (`Box`, `Vec`,
 `String`, `format!`, collections), integers of every width up to `u128`, `f32`/`f64` (IEEE
@@ -16,8 +16,8 @@ and inline assembly (`asm!`).
 | --- | --- |
 | `install.sh` | run once: registers the toolchain with rustup as `agon-rust` and prints the `PATH` line to add to your shell's startup file |
 | `toolchain/` | `rustc` (built against CE-Programming's eZ80 LLVM fork) with `core`, `alloc` and `compiler_builtins` prebuilt for `ez80-agon-mos`, `cargo`, `rust-analyzer`, host `std` for build scripts, the library sources (for rust-analyzer) |
-| `agondev/` | the parts of [AgonDev](https://github.com/AgonPlatform/agondev) used: GNU binutils for `ez80-none-elf` (assembler, linker, `objcopy`, …), `libagon.a` and `linker.conf` (startup code, C library). Missing if the tarball was made with `--no-agondev`: then install AgonDev and set `AGONDEV` |
-| `agon-rs/` | the `agon` crate, the runtime every program depends on: startup/exit, MOS calls, `print!`/`println!`, panic handler, global allocator, files and directories (`fs`, `io`, `env`), the runtime helpers the compiler calls |
+| `agondev/` | [AgonDev](https://github.com/AgonPlatform/agondev)'s GNU binutils for `ez80-none-elf` (assembler, linker, `objcopy`, …). Missing if the tarball was made with `--no-agondev`: then install AgonDev (`~/.local/agondev`, or set `AGONDEV` before running `install.sh`) |
+| `agon-rs/` | the `agon` crate, the runtime every program depends on: startup/exit and the linker script, MOS calls, `print!`/`println!`, panic handler, global allocator, files and directories (`fs`, `io`, `env`), the runtime helpers the compiler calls |
 | `bin/agon-rust-new` | creates a new project |
 | `bin/agon-rust-run` | cargo runner: turns the linked ELF into a MOS `.bin` and runs it in fab-agon-emulator, or headless with `AGON_EMULATOR=agon-cli-emulator` (`AGON_SDCARD_IMG=1`: on a FAT SD card image; see Files) |
 | `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`), `files` (`agon::fs`), `mos` (`agon::mos`), `vdp` (`agon::vdp`: graphics, sprites, sound; needs fab-agon-emulator or an Agon) |
@@ -49,8 +49,7 @@ Add this to your shell's startup file (~/.bashrc, ~/.profile, ~/.zshrc, ...):
 and add that line to your shell's startup file. The first directory has `agon-rust-new`
 and `agon-rust-run` (the runner `cargo run` uses), the second AgonDev's binutils (rustc
 runs the assembler and linker); if you already have those on `PATH` from an AgonDev install,
-the first is enough. The `agon` crate finds `libagon.a` and `linker.conf` itself: the bundled copy,
-else `$AGONDEV`, else `~/.local/agondev`. Without rustup the line also has `toolchain/bin`.
+the first is enough. Without rustup the line also has `toolchain/bin`.
 
 `install.sh` changes nothing but rustup's toolchain list. Run it again after moving the
 toolchain or unpacking a newer one (e.g. into the same place): it re-registers `agon-rust`.
@@ -67,8 +66,8 @@ toolchain or unpacking a newer one (e.g. into the same place): it re-registers `
 * `rust-toolchain.toml`: selects the `agon-rust` toolchain where rustup is used (see
   "rustup and editors").
 
-The target's link settings (AgonDev's `linker.conf` and `libagon.a`, the memory layout) are
-built into the target, and its `core`/`alloc` come prebuilt, so nothing else is needed.
+The target's link settings (the `agon` crate's linker script, the memory layout) are built
+into the target, and its `core`/`alloc` come prebuilt, so nothing else is needed.
 
 ### rustup and editors
 
@@ -150,8 +149,7 @@ buffers, sound, fonts and the mouse, as in AgonDev's `agon/vdp.h`. For anything 
 
 ### Heap
 
-`agon` sets up a global allocator (AgonDev's `malloc`/`free`, shared with C code), so
-heap types work after `extern crate alloc;`:
+`agon` sets up a global allocator, so heap types work after `extern crate alloc;`:
 
 ```rust
 extern crate alloc;
@@ -165,7 +163,7 @@ let s: String = format!("{} items, sum {}", v.len(), v.iter().sum::<u32>());
 The heap is the RAM between the program's data and the stack (about 448 KiB minus the
 program), less a reserve kept free below the stack pointer: 4 KiB by default. A program
 that needs more stack calls `agon::set_stack_reserve(bytes)` at the start of `main`,
-before allocating (the heap never gives back memory it already took). The top of RAM, where
+before allocating (it does not take back memory the heap already has). The top of RAM, where
 the stack starts, is `RAM_START + RAM_SIZE` (0x40000 + 0x70000, set by the target); to keep
 memory above the program's stack for other uses, lower `RAM_SIZE` in `.cargo/config.toml`:
 `[target.ez80-agon-mos] rustflags = ["-C", "link-arg=--defsym=RAM_SIZE=0x60000"]`. When it runs out, `try_reserve`
@@ -223,7 +221,7 @@ Register classes for `asm!`: `reg` (`a b c d e h l`, 8-bit), `reg_pair` (`bc de 
 `u16`, or `usize`/pointers, the full 24-bit register), `reg_index` (`iy`); `ix` is the
 frame pointer. Flags are clobbered unless `options(preserves_flags)`. See `examples/asm`.
 
-C functions (e.g. AgonDev's C library) can be called with `extern "C"`;
+C functions can be called with `extern "C"`;
 `core::ffi::c_int` is 24 bits (an alias of `isize`), `c_long` 32. Output goes to
 `target/ez80-agon-mos/<profile>/`.
 

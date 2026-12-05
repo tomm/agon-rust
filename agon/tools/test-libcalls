@@ -1,26 +1,34 @@
 #!/usr/bin/env bash
-# Build the generated libcall test program (tools/gen-libcall-tests.py)
-# against agon-rs/asm/libcalls.s and float.s and AgonDev's libagon.a, linked the way
+# Build the generated libcall test program (tools/gen-libcall-tests.py) against the
+# runtime's assembly (agon-rs/asm/*.s: startup code and helpers), linked the way
 # ez80-agon-mos programs are, and run it in the Agon CLI emulator. Prints
 # "DONE <n>" when finished; any "F<k>:<helper>" before it is a failing test.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 rt="$here/../agon-rs"
-agondev="${AGONDEV:-$HOME/.local/agondev}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-python3 -I "$here/gen-libcall-tests.py" "$work/expect.json" > "$work/tests.s"
 # The float helpers call compiler_builtins' soft-float routines: use the target's prebuilt
 # rlib in rustc's sysroot.
 cb="$(ls "$("${RUSTC:-rustc}" --print sysroot)"/lib/rustlib/ez80-agon-mos/lib/libcompiler_builtins-*.rlib 2>/dev/null | head -1)"
 [ -n "$cb" ] || { echo "no compiler_builtins rlib for ez80-agon-mos in the sysroot of ${RUSTC:-rustc}" >&2; exit 1; }
-for f in "$rt"/asm/libcalls.s "$rt"/asm/float.s "$work/tests.s"; do
+objs=()
+for f in "$rt"/asm/*.s; do
     ez80-none-elf-as -march=ez80+full -o "$work/$(basename "$f" .s).o" "$f"
+    objs+=("$work/$(basename "$f" .s).o")
 done
-ez80-none-elf-ld --no-warn-rwx-segments --gc-sections -L "$agondev/lib" -L "$agondev/config" \
-    -T linker.conf --defsym=RAM_START=0x40000 --defsym=RAM_SIZE=0x70000 \
-    --defsym=_has_exit_handler=0 -o "$work/t.elf" "$work"/tests.o "$work"/libcalls.o "$work"/float.o "$cb" -lagon
-AGON_EMULATOR="${AGON_EMULATOR:-agon-cli-emulator}" AGON_TIMEOUT="${AGON_TIMEOUT:-20}" "$here/agon-rust-run" "$work/t.elf" | tee "$work/out.txt"
+# All the tests do not fit in memory at once: run them in parts.
+parts=3
+: > "$work/out.txt"
+for part in $(seq 0 $((parts - 1))); do
+    python3 -I "$here/gen-libcall-tests.py" "$work/expect.json" "$part/$parts" > "$work/tests.s"
+    ez80-none-elf-as -march=ez80+full -o "$work/tests.o" "$work/tests.s"
+    ez80-none-elf-ld --no-warn-rwx-segments --gc-sections -T "$rt/agon.ld" \
+        --defsym=RAM_START=0x40000 --defsym=RAM_SIZE=0x70000 -o "$work/t.elf" \
+        "$work/tests.o" "${objs[@]}" "$cb"
+    AGON_EMULATOR="${AGON_EMULATOR:-agon-cli-emulator}" AGON_TIMEOUT="${AGON_TIMEOUT:-20}" \
+        "$here/agon-rust-run" "$work/t.elf" | tee -a "$work/out.txt"
+done
 # Explain failures: which register bytes differ from what was expected.
 python3 -I - "$work/expect.json" "$work/out.txt" <<'PY'
 import json, re, sys

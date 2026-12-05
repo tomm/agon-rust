@@ -1,7 +1,7 @@
-//! Builds the runtime for `ez80-agon-mos`: assembles the MOS API wrappers and the runtime
-//! helpers that AgonDev's `libagon.a` lacks or gets wrong, and puts AgonDev's `lib` (`libagon.a`:
-//! startup code, `exit`, runtime helpers, libc) and `config` (`linker.conf`) directories on
-//! the link search path.
+//! Builds the runtime for `ez80-agon-mos`: assembles `asm/*.s` (startup code, MOS API
+//! wrappers, the runtime helpers the backend calls) into `libagon_rt.a`, linked whole, and
+//! puts the linker script `agon.ld` (which the target passes as `-Tagon.ld`) on the link
+//! search path.
 
 use std::env;
 use std::path::PathBuf;
@@ -18,13 +18,20 @@ fn main() {
     let as_ = env::var("AGON_AS").unwrap_or_else(|_| "ez80-none-elf-as".into());
     let ar = env::var("AGON_AR").unwrap_or_else(|_| "ez80-none-elf-ar".into());
     let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap();
-    assert_eq!(arch, "ez80", "agon-mos: only the ez80-agon-mos target is supported");
+    assert_eq!(arch, "ez80", "agon: only the ez80-agon-mos target is supported");
 
+    let asm = manifest.join("asm");
+    println!("cargo:rerun-if-changed={}", asm.display());
+    let mut srcs: Vec<PathBuf> = std::fs::read_dir(&asm)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "s"))
+        .collect();
+    srcs.sort();
     let mut objs = Vec::new();
-    for name in ["mos", "libcalls", "float", "heap"] {
-        let src = manifest.join("asm").join(format!("{name}.s"));
-        let obj = out.join(format!("{name}.o"));
-        run(Command::new(&as_).arg("-march=ez80+full").arg("-o").arg(&obj).arg(&src));
+    for src in &srcs {
+        let obj = out.join(src.file_stem().unwrap()).with_extension("o");
+        run(Command::new(&as_).arg("-march=ez80+full").arg("-o").arg(&obj).arg(src));
         println!("cargo:rerun-if-changed={}", src.display());
         objs.push(obj);
     }
@@ -32,26 +39,12 @@ fn main() {
     let _ = std::fs::remove_file(&lib);
     run(Command::new(&ar).arg("rcs").arg(&lib).args(&objs));
 
+    let script = manifest.join("agon.ld");
+    std::fs::copy(&script, out.join("agon.ld")).unwrap();
+    println!("cargo:rerun-if-changed={}", script.display());
+
     println!("cargo:rerun-if-env-changed=AGON_AS");
     println!("cargo:rerun-if-env-changed=AGON_AR");
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=static:+whole-archive=agon_rt");
-
-    // AgonDev: $AGONDEV, else the copy bundled next to this crate in the agon-rust toolchain
-    // tarball, else ~/.local/agondev.
-    let bundled = manifest.join("../agondev");
-    let agondev = env::var("AGONDEV").map(PathBuf::from).unwrap_or_else(|_| {
-        if bundled.join("lib/libagon.a").exists() {
-            bundled
-        } else {
-            PathBuf::from(env::var("HOME").unwrap()).join(".local/agondev")
-        }
-    });
-    println!("cargo:rerun-if-env-changed=AGONDEV");
-    println!("cargo:rustc-link-search=native={}", agondev.join("lib").display());
-    println!("cargo:rustc-link-search=native={}", agondev.join("config").display());
-    // The ez80-agon-mos target links libagon.a itself (`-lagon` at the end of the link line:
-    // after our runtime archive, whose helpers must take precedence over libagon.a's, see
-    // asm/libcalls.s and asm/float.s, and after compiler_builtins, which also calls its
-    // helpers) and uses linker.conf (`-Tlinker.conf`); these search paths let ld find them.
 }

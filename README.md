@@ -34,9 +34,8 @@ runs rebuild only what changed.
 * **What it builds:** this working tree (uncommitted changes included). LLVM, rustc and
   rust-analyzer go into `build-docker/` (gitignored), apart from the host builds of steps 3
   and 4.
-* **AgonDev parts:** `libagon.a` and `linker.conf` come from a pinned AgonDev release. Its
-  binutils are built from GNU Binutils 2.45, because AgonDev's own need glibc 2.38; see
-  `sdk/docker/Dockerfile`.
+* **AgonDev's binutils** (the only part of AgonDev used) are built from GNU Binutils 2.45,
+  because the AgonDev release's own need glibc 2.38; see `sdk/docker/Dockerfile`.
 * **Testing:** it runs `make-dist --test`, which builds programs with the new tarball in a
   clean environment. It doesn't run them, as there is no emulator in the container. Any
   arguments you give are passed to `make-dist` instead.
@@ -68,9 +67,9 @@ submodules are the `agon` branch of
 ### 2. AgonDev
 
 Install [AgonDev](https://github.com/AgonPlatform/agondev) (see its instructions) in
-`~/.local/agondev`, or anywhere and set `AGONDEV` to it. Used: `bin/ez80-none-elf-as`,
-`-ld`, `-objcopy`, `-ar` (rustc runs the assembler and linker), `lib/libagon.a` and
-`config/linker.conf`.
+`~/.local/agondev`, or anywhere and set `AGONDEV` to it. Only its binutils are used:
+`bin/ez80-none-elf-as`, `-ld`, `-objcopy`, `-ar` (rustc runs the assembler and linker). The
+startup code, runtime helpers and linker script are the `agon` crate's own.
 
 ### 3. LLVM
 
@@ -144,7 +143,7 @@ cd agon
 $CARGO_BIN run -p hello --release   # opens fab-agon-emulator, which runs it
 # Headless, printing the output (AGON_MOS in tools/env.sh selects the MOS firmware):
 AGON_EMULATOR=agon-cli-emulator $CARGO_BIN run -p smoke --release   # prints "0 failures"
-tools/test-libcalls                 # runtime helper tests, headless; prints "DONE 1471"
+tools/test-libcalls                 # runtime helper tests, headless; prints "DONE 0688" 3 times
 ```
 
 `$CARGO_BIN build` only builds (`target/ez80-agon-mos/release/hello.elf`); `run` also

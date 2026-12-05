@@ -2,8 +2,7 @@
 ;
 ; ADL C ABI of the (e)Z80 LLVM backend: arguments on the stack in 3-byte slots
 ; (narrower values are promoted), caller pops; results in HL (24-bit) or A
-; (8-bit). IX is callee-saved. Startup code, exit and the runtime helpers come
-; from AgonDev's libagon.a.
+; (8-bit). IX is callee-saved. The startup code and agon_exit are in crt0.s.
 ;
 ; Assembled with: ez80-none-elf-as -march=ez80+full
 
@@ -41,12 +40,6 @@ _agon_getkey:
 	xor	a, a
 	rst.lil	0x08
 	ret
-
-	; void agon_exit(int code)   -- AgonDev's exit() returns to MOS
-	.section .text.agon_exit,"ax",@progbits
-	.global	_agon_exit
-_agon_exit:
-	jp	_exit
 
 	; ---- Generic MOS call --------------------------------------------------
 	;

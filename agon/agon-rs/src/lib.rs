@@ -8,8 +8,8 @@
 //! pub extern "C" fn main() -> isize { 0 }
 //! ```
 //!
-//! (`isize` is the width of C `int`, 24 bits.) AgonDev's startup code calls it; the return
-//! value is the MOS error code.
+//! (`isize` is the width of C `int`, 24 bits.) The crate's startup code (`asm/crt0.s`) calls
+//! it; the return value is the MOS error code.
 
 #![no_std]
 
@@ -21,6 +21,7 @@ pub mod env;
 pub mod fs;
 pub mod io;
 pub mod mos;
+mod heap;
 mod path;
 mod sysvars;
 pub mod vdp;
@@ -91,31 +92,19 @@ macro_rules! println {
     }};
 }
 
-/// The heap: AgonDev's `malloc`/`realloc`/`free` from `libagon.a`, so Rust and C code share
-/// one allocator. The heap starts after `.bss` and grows towards the stack; it stops
-/// [`stack_reserve`] bytes (4 KiB unless changed) short of the stack pointer
-/// (`asm/heap.s`), and allocations beyond that fail.
+/// The heap allocator (`heap.rs`): first fit from a free list, over the memory between the
+/// end of `.bss` and the stack. The heap grows towards the stack; it stops [`stack_reserve`]
+/// bytes (4 KiB unless changed) short of the stack pointer, and allocations beyond that fail.
 ///
 /// With the `global-allocator` feature (on by default) this is the `#[global_allocator]`,
 /// which makes `alloc` (`Box`, `Vec`, `String`, `format!`, ...) usable.
-pub struct Malloc;
-
-unsafe extern "C" {
-    fn malloc(size: usize) -> *mut u8;
-    fn realloc(ptr: *mut u8, size: usize) -> *mut u8;
-    fn free(ptr: *mut u8);
-}
-
-unsafe extern "C" {
-    /// Read by `sbrk` in `asm/heap.s`.
-    static mut agon_stack_reserve: usize;
-}
+pub struct Heap;
 
 /// Bytes the heap leaves free below the stack pointer: it does not grow past
 /// `SP - stack_reserve()`, measured when it grows. 4096 unless changed with
 /// [`set_stack_reserve`].
 pub fn stack_reserve() -> usize {
-    unsafe { core::ptr::addr_of!(agon_stack_reserve).read() }
+    heap::stack_reserve()
 }
 
 /// Sets how many bytes the heap leaves free below the stack pointer (see
@@ -123,25 +112,25 @@ pub fn stack_reserve() -> usize {
 /// that need more stack than that below where `main` runs; it does not take back memory
 /// the heap already has. Nothing detects the stack outgrowing the reserve.
 pub fn set_stack_reserve(bytes: usize) {
-    unsafe { core::ptr::addr_of_mut!(agon_stack_reserve).write(bytes) }
+    heap::set_stack_reserve(bytes)
 }
 
-/// Bytes before an over-aligned block holding the pointer `malloc` returned.
+/// Bytes before an over-aligned block holding the address the heap returned.
 const PTR: usize = core::mem::size_of::<usize>();
 
-unsafe impl core::alloc::GlobalAlloc for Malloc {
+unsafe impl core::alloc::GlobalAlloc for Heap {
     unsafe fn alloc(&self, layout: core::alloc::Layout) -> *mut u8 {
-        // `malloc` returns byte-aligned blocks, which is all that the target's types need
+        // The heap's blocks are byte-aligned, which is all that the target's types need
         // (everything is 1-aligned) unless one asks for more with `#[repr(align(N))]`.
         if layout.align() == 1 {
-            return unsafe { malloc(layout.size()) };
+            return unsafe { heap::alloc(layout.size()) };
         }
         // Over-allocate, align within the block and keep the original pointer just
         // before the aligned one.
         let Some(size) = layout.size().checked_add(layout.align() - 1 + PTR) else {
             return core::ptr::null_mut();
         };
-        let raw = unsafe { malloc(size) };
+        let raw = unsafe { heap::alloc(size) };
         if raw.is_null() {
             return raw;
         }
@@ -157,7 +146,7 @@ unsafe impl core::alloc::GlobalAlloc for Malloc {
         } else {
             unsafe { ptr.sub(PTR).cast::<*mut u8>().read_unaligned() }
         };
-        unsafe { free(raw) }
+        unsafe { heap::free(raw) }
     }
 
     unsafe fn realloc(
@@ -167,7 +156,7 @@ unsafe impl core::alloc::GlobalAlloc for Malloc {
         new_size: usize,
     ) -> *mut u8 {
         if layout.align() == 1 {
-            return unsafe { realloc(ptr, new_size) };
+            return unsafe { heap::realloc(ptr, new_size) };
         }
         let new_layout =
             unsafe { core::alloc::Layout::from_size_align_unchecked(new_size, layout.align()) };
@@ -184,7 +173,7 @@ unsafe impl core::alloc::GlobalAlloc for Malloc {
 
 #[cfg(feature = "global-allocator")]
 #[global_allocator]
-static ALLOCATOR: Malloc = Malloc;
+static ALLOCATOR: Heap = Heap;
 
 #[cfg(feature = "panic-handler")]
 #[panic_handler]

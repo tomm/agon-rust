@@ -18,11 +18,9 @@ Comparisons (__fcmp, __dcmp) return flags as for x - y: Z if equal, S if
 x < y. The backend tests unordered operands (NaN) itself before the call and
 only branches on Z and S afterwards.
 
-Everything libagon.a has is replaced as well. Its f32 arithmetic is not
-IEEE-exact (__fadd/__fsub round wrongly, -0.0 is lost, and __fcmp finds 0.0
-and -0.0 unequal; see tools/test-libcalls), and AgonDev's `double` is 32 bits:
-libagon defines __dtol, __ltod, ... as aliases of the f32 routines, in the
-same objects as __ftol, __ltof, ....
+AgonDev's libagon.a has its own versions of these, not used: its f32
+arithmetic is not IEEE-exact (__fadd/__fsub round wrongly, -0.0 is lost, and
+__fcmp finds 0.0 and -0.0 unequal), and its `double` is 32 bits.
 """
 import sys
 
@@ -101,9 +99,7 @@ NEG = [
 # The backend calls f64 math functions by their `long double` names (CE's
 # `double` is 32 bits): sqrtl, floorl, fmaxl, ... compiler_builtins provides the
 # f64 versions under the plain names with the same C convention, so these just
-# jump there. (libagon.a also defines some plain names, e.g. _sqrt and
-# _fmax, for its 32-bit double; compiler_builtins precedes it on the link line,
-# so its definitions are the ones picked up. tests: examples/floats.)
+# jump there. (tests: examples/floats.)
 LIBM_F64 = ["fma", "sqrt", "cbrt", "log", "log2", "log10", "exp", "exp2", "sin",
             "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "pow",
             "ceil", "trunc", "rint", "round", "roundeven", "floor", "copysign",

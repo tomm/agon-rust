@@ -3,7 +3,7 @@
 A `no_std` Rust toolchain for Agon MOS programs, for x86-64 Linux. The target is
 `ez80-agon-mos`: the eZ80 in ADL mode, with 24-bit `usize` and pointers and a flat address
 space (programs load at `0x040000` and have up to 448 KiB). The `agon` crate is the runtime:
-startup code, the helpers the compiler calls, the heap. Of AgonDev only the binutils are used.
+startup code, the helpers the compiler calls, the heap. GNU Binutils assemble and link.
 
 You get `core` and `alloc` (no `std`), `core::fmt` printing, a heap (`Box`, `Vec`,
 `String`, `format!`, collections), integers of every width up to `u128`, `f32`/`f64` (IEEE
@@ -16,7 +16,7 @@ and inline assembly (`asm!`).
 | --- | --- |
 | `install.sh` | run once: registers the toolchain with rustup as `agon-rust` and prints the `PATH` line to add to your shell's startup file |
 | `toolchain/` | `rustc` (built against CE-Programming's eZ80 LLVM fork) with `core`, `alloc` and `compiler_builtins` prebuilt for `ez80-agon-mos`, `cargo`, `rust-analyzer`, host `std` for build scripts, the library sources (for rust-analyzer) |
-| `agondev/` | [AgonDev](https://github.com/AgonPlatform/agondev)'s GNU binutils for `ez80-none-elf` (assembler, linker, `objcopy`, …). Missing if the tarball was made with `--no-agondev`: then install AgonDev (`~/.local/agondev`, or set `AGONDEV` before running `install.sh`) |
+| `binutils/` | GNU Binutils 2.45 for the eZ80, as `ez80-none-elf-as`, `-ld`, `-objcopy`, … (unmodified; licence and source in `binutils/NOTICE`). Missing if the tarball was made with `--no-binutils`: then put GNU Binutils configured with `--target=z80-none-elf --program-prefix=ez80-none-elf-` on `PATH` (an [AgonDev](https://github.com/AgonPlatform/agondev) install has them) |
 | `agon-rs/` | the `agon` crate, the runtime every program depends on: startup/exit and the linker script, MOS calls, `print!`/`println!`, panic handler, global allocator, files and directories (`fs`, `io`, `env`), the runtime helpers the compiler calls |
 | `bin/agon-rust-new` | creates a new project |
 | `bin/agon-rust-run` | cargo runner: turns the linked ELF into a MOS `.bin` and runs it in fab-agon-emulator, or headless with `AGON_EMULATOR=agon-cli-emulator` (`AGON_SDCARD_IMG=1`: on a FAT SD card image; see Files) |
@@ -43,13 +43,12 @@ agon-rust: registered /home/you/.local/agon-rust/toolchain with rustup as agon-r
 ...
 Add this to your shell's startup file (~/.bashrc, ~/.profile, ~/.zshrc, ...):
 
-    export PATH="/home/you/.local/agon-rust/bin:/home/you/.local/agon-rust/agondev/bin:$PATH"
+    export PATH="/home/you/.local/agon-rust/bin:/home/you/.local/agon-rust/binutils/bin:$PATH"
 ```
 
 and add that line to your shell's startup file. The first directory has `agon-rust-new`
-and `agon-rust-run` (the runner `cargo run` uses), the second AgonDev's binutils (rustc
-runs the assembler and linker); if you already have those on `PATH` from an AgonDev install,
-the first is enough. Without rustup the line also has `toolchain/bin`.
+and `agon-rust-run` (the runner `cargo run` uses), the second the eZ80 binutils (rustc
+runs the assembler and linker). Without rustup the line also has `toolchain/bin`.
 
 `install.sh` changes nothing but rustup's toolchain list. Run it again after moving the
 toolchain or unpacking a newer one (e.g. into the same place): it re-registers `agon-rust`.

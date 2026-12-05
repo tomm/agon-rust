@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs in the sdk/docker-dist container, with the repository $ROOT mounted at its own path:
-# builds LLVM, rustc and rust-analyzer from its working tree into $ROOT/build-docker (apart
-# from the host's builds, which were linked against the host's glibc), then runs
+# builds binutils, LLVM, rustc and rust-analyzer from its working tree into $ROOT/build-docker
+# (apart from the host's builds, which were linked against the host's glibc), then runs
 # sdk/make-dist with the given arguments.
 set -euo pipefail
 
@@ -13,6 +13,11 @@ log() { echo "docker-dist: $*" >&2; }
 
 export HOME="$bd/home" CARGO_HOME="$bd/cargo-home"
 mkdir -p "$HOME"
+
+# The eZ80 binutils.
+log "binutils"
+"$ROOT/tools/build-binutils" "$bd/binutils"
+export AGON_BINUTILS="$bd/binutils/install"
 
 # LLVM. rust's bootstrap relinks rustc only when llvm-config is newer, so touch it when
 # anything was rebuilt.
@@ -33,7 +38,7 @@ ninja -C "$bd/llvm" install >/dev/null
 # rustc: the repository's bootstrap configuration, with this LLVM and build directory. It
 # also builds ez80-agon-mos's core/alloc, which needs the image's eZ80 assembler.
 log "rustc"
-export PATH="$AGONDEV/bin:$PATH"
+export PATH="$AGON_BINUTILS/bin:$PATH"
 (cd "$ROOT/rust" && ./x build -j "$jobs" --build-dir "$bd/rust" \
     --set "target.$host.llvm-config=$bd/llvm-install/bin/llvm-config" \
     --stage 1 compiler/rustc library src/tools/rust-analyzer/crates/proc-macro-srv-cli)
@@ -51,7 +56,7 @@ else
     rm -f "$RA_TARGET_DIR/release/rust-analyzer"
 fi
 
-export RUST_BUILD_DIR="$bd/rust"   # AGONDEV: the image's /opt/agondev
+export RUST_BUILD_DIR="$bd/rust"   # and AGON_BINUTILS, above
 
 log "make-dist $*"
 out="$("$ROOT/sdk/make-dist" "$@" | tee /dev/stderr |

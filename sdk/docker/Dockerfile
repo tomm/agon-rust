@@ -7,19 +7,3 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
         build-essential ca-certificates cmake curl file git ninja-build pkg-config python3 \
         xz-utils \
     && rm -rf /var/lib/apt/lists/*
-
-# AgonDev's binutils in /opt/agondev/bin: GNU Binutils for z80-none-elf built here, named
-# ez80-none-elf-* as in AgonDev (the AgonDev release's own binutils need glibc 2.38).
-ARG BINUTILS=2.45
-ARG BINUTILS_SHA256=c50c0e7f9cb188980e2cc97e4537626b1672441815587f1eab69d2a1bfbef5d2
-RUN mkdir /tmp/bu && cd /tmp/bu \
-    && curl -fsSLO "https://ftp.gnu.org/gnu/binutils/binutils-${BINUTILS}.tar.xz" \
-    && echo "${BINUTILS_SHA256}  binutils-${BINUTILS}.tar.xz" | sha256sum -c - \
-    && tar -xJf "binutils-${BINUTILS}.tar.xz" \
-    && mkdir build && cd build \
-    && "../binutils-${BINUTILS}/configure" --prefix=/opt/agondev --target=z80-none-elf \
-        --program-prefix=ez80-none-elf- --disable-nls --disable-werror --disable-gdb \
-        --disable-gdbserver --disable-sim --disable-gprofng MAKEINFO=true \
-    && make -j"$(nproc)" MAKEINFO=true && make install-strip MAKEINFO=true \
-    && cd / && rm -rf /tmp/bu
-ENV AGONDEV=/opt/agondev

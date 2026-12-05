@@ -3,8 +3,8 @@
 A `no_std` Rust target for Agon MOS programs that run in the eZ80's **ADL mode**: 24-bit
 flat addresses, so `usize`/`isize` and pointers are 24 bits wide. Programs load at
 `0x040000`. The `agon` crate provides everything else they need: the startup code, the runtime
-helpers the backend calls, the heap and the linker script. Only AgonDev's binutils (assembler,
-linker, `objcopy`) are used, not its C library.
+helpers the backend calls, the heap and the linker script. GNU Binutils (`ez80-none-elf-as`,
+`-ld`, `-objcopy`) assemble and link; there is no C library.
 
 ```
 $ . tools/env.sh
@@ -30,11 +30,11 @@ sum of squares 1..=10 = 385
 | `examples/vdp` | `agon::vdp`: modes and screen readback, colours, shapes, a bitmap from a buffer as a sprite, sound. Needs a real VDP: run it in fab-agon-emulator (plain `cargo run`) |
 | `tools/agon-rust-run` | cargo runner: ELF → MOS `.bin`, then starts `fab-agon-emulator` with the target directory as SD card and an `autoexec.txt` that runs it; with `AGON_EMULATOR=agon-cli-emulator`, runs it headless and prints its output (`AGON_TIMEOUT` seconds; `AGON_SDCARD_IMG=1` for a FAT image as SD card) |
 | `tools/test-libcalls` | generated tests of the runtime helpers (`agon-rs/asm`; results and register preservation) run in the emulator: 2064 tests, in three programs (all of them do not fit in memory). Links the `compiler_builtins` rlib in rustc's sysroot; float cases come from `tools/float_cases.py` |
-| `../sdk/make-dist` | packages rustc, cargo, the library sources, the `agon` crate, the examples and AgonDev's binutils as `dist/agon-rust-<date>-<commit>-x86_64-linux.tar.xz` (`--test` checks the result in a clean environment); `../sdk/README.md` is the README for its users |
+| `../sdk/make-dist` | packages rustc, cargo, the library sources, the `agon` crate, the examples and the binutils as `dist/agon-rust-<date>-<commit>-x86_64-linux.tar.xz` (`--test` checks the result in a clean environment); `../sdk/README.md` is the README for its users |
 | `../tools/z80trace` | runs a `.bin` on the `ez80` CPU core with an optional per-instruction trace (debugging); pass `_main`'s address as entry to skip the startup code |
 
-Requirements: AgonDev's binutils (`~/.local/agondev/bin`, or `$AGONDEV/bin`:
-`ez80-none-elf-as`/`-ld`/`-objcopy`/`-ar`) and, to run programs,
+Requirements: the eZ80 GNU binutils (`../tools/build-binutils`; `tools/env.sh` puts
+`../binutils/install/bin`, or `$AGON_BINUTILS/bin`, on `PATH`) and, to run programs,
 fab-agon-emulator's `fab-agon-emulator` and `agon-cli-emulator` on `PATH` (`AGON_MOS` in
 `tools/env.sh` is the MOS for headless runs).
 
@@ -50,7 +50,7 @@ fab-agon-emulator's `fab-agon-emulator` and `agon-cli-emulator` on `PATH` (`AGON
 * `core`, `alloc` and `compiler_builtins` are prebuilt in rustc's sysroot, like a rustup
   target: `../config/rust-bootstrap.toml` lists `ez80-agon-mos` in `build.target`
   (`no-std`, so bootstrap enables `compiler-builtins-mem`). Std is built without debug
-  info, which AgonDev's assembler can't take (programs need `debug = false` too).
+  info, which the GNU assembler can't take for this target (programs need `debug = false` too).
 * The startup code (`asm/crt0.s`, first in the image) holds the MOS header at offset
   `0x40`. It saves MOS's registers and stack pointer, moves the stack to the top of the
   program's RAM (`RAM_START + RAM_SIZE`), clears `.bss`, calls `main` and returns its result to
@@ -133,7 +133,7 @@ zeros) and answers I2C with "bus error".
 
 ## Building the toolchain
 
-See `../README.md`: submodules, AgonDev, LLVM, rustc, trying it out and packaging, plus what to
+See `../README.md`: submodules, binutils, LLVM, rustc, trying it out and packaging, plus what to
 rebuild after changing LLVM, rustc or `../rust/library`. In short: after a rustc rebuild,
 `rm -rf target` here (cargo does not notice a rebuilt rustc of the same version).
 

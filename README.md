@@ -2,8 +2,9 @@
 
 A Rust toolchain for [Agon Light](https://agonplatform.github.io/agon-docs/) MOS programs:
 target `ez80-agon-mos` (the eZ80 in ADL mode, 24-bit `usize`), with `core`, `alloc`,
-floating point and inline assembly. rustc is built against CE-Programming's eZ80 LLVM fork;
-AgonDev provides the assembler, linker, startup code and C library.
+floating point and inline assembly. rustc is built against CE-Programming's eZ80 LLVM fork
+and uses GNU Binutils to assemble and link; the `agon` crate provides the startup code and
+runtime.
 
 | Where | What |
 | --- | --- |
@@ -12,7 +13,7 @@ AgonDev provides the assembler, linker, startup code and C library.
 | `llvm-compiler-ez80/` | submodule: the eZ80 LLVM fork with local fixes (branch `ce-z80`) |
 | `config/rust-bootstrap.toml` | rustc's build configuration |
 | `sdk/` | `make-dist` (packages the toolchain as a tarball), `docker-dist` (the same in a Debian 12 container) and the README, `install.sh`, `agon-rust-new` and project template that go into it |
-| `tools/` | `z80trace` (eZ80 tracer for debugging); `venv/` (Python virtualenv with cmake/ninja, created below) |
+| `tools/` | `build-binutils` (builds the eZ80 GNU binutils into `binutils/`), `z80trace` (eZ80 tracer for debugging); `venv/` (Python virtualenv with cmake/ninja, created below) |
 
 To build Agon programs with a packaged toolchain instead, see `sdk/README.md` (it is the
 README inside the tarball).
@@ -28,14 +29,12 @@ sdk/docker-dist
 
 It writes `dist/agon-rust-<date>-<commit>-x86_64-linux.tar.xz` (about 100 MB), which runs on
 x86-64 Linux with glibc 2.36 or newer. It needs only docker, network access and about 13 GB
-of disk; no AgonDev, Rust or LLVM on the host. The first run takes about an hour, and later
+of disk; no binutils, Rust or LLVM on the host. The first run takes about an hour, and later
 runs rebuild only what changed.
 
-* **What it builds:** this working tree (uncommitted changes included). LLVM, rustc and
-  rust-analyzer go into `build-docker/` (gitignored), apart from the host builds of steps 3
-  and 4.
-* **AgonDev's binutils** (the only part of AgonDev used) are built from GNU Binutils 2.45,
-  because the AgonDev release's own need glibc 2.38; see `sdk/docker/Dockerfile`.
+* **What it builds:** this working tree (uncommitted changes included). Binutils, LLVM,
+  rustc and rust-analyzer go into `build-docker/` (gitignored), apart from the host builds of
+  steps 2 to 4.
 * **Testing:** it runs `make-dist --test`, which builds programs with the new tarball in a
   clean environment. It doesn't run them, as there is no emulator in the container. Any
   arguments you give are passed to `make-dist` instead.
@@ -64,12 +63,19 @@ submodules are the `agon` branch of
 `git config submodule.rust.url https://github.com/tomm/rust.git`, likewise
 `llvm-compiler-ez80` (`https://github.com/tomm/llvm-project.git`).
 
-### 2. AgonDev
+### 2. Binutils
 
-Install [AgonDev](https://github.com/AgonPlatform/agondev) (see its instructions) in
-`~/.local/agondev`, or anywhere and set `AGONDEV` to it. Only its binutils are used:
-`bin/ez80-none-elf-as`, `-ld`, `-objcopy`, `-ar` (rustc runs the assembler and linker). The
-startup code, runtime helpers and linker script are the `agon` crate's own.
+```sh
+tools/build-binutils
+```
+
+downloads GNU Binutils 2.45 (checking its SHA-256), builds it for `z80-none-elf` (which
+covers the eZ80) with the program names `ez80-none-elf-*` that the target uses, and installs
+it in `binutils/install` (gitignored; under a minute). rustc runs `ez80-none-elf-as` and
+`-ld`, the `agon` crate's build script `-as` and `-ar`, and `agon-rust-run` `-objcopy`.
+Others with these names work too (e.g. those in an [AgonDev](https://github.com/AgonPlatform/agondev)
+install, which are the same version, unmodified): set `AGON_BINUTILS` to the directory above
+their `bin`.
 
 ### 3. LLVM
 
@@ -99,12 +105,12 @@ ln -s ../config/rust-bootstrap.toml rust/bootstrap.toml
 
 `config/rust-bootstrap.toml` gives the absolute path of
 `llvm-compiler-ez80/install/bin/llvm-config` (`[target.x86_64-unknown-linux-gnu]
-llvm-config`); in a clone at another path, edit it to match. Then, with AgonDev's
-binutils on `PATH`:
+llvm-config`); in a clone at another path, edit it to match. Then, with the binutils on
+`PATH`:
 
 ```sh
 cd rust
-PATH="${AGONDEV:-$HOME/.local/agondev}/bin:$PATH" \
+PATH="$PWD/../binutils/install/bin:$PATH" \
   ./x build --stage 1 compiler/rustc library src/tools/rust-analyzer/crates/proc-macro-srv-cli
 cd ..
 ```
@@ -112,7 +118,7 @@ cd ..
 This builds the stage 1 rustc (`rust/build/host/stage1`), the host standard library that
 cargo needs for build scripts, and the target's `core`, `alloc` and `compiler_builtins`
 (`library` builds every target in `build.target`; rustc assembles the target's with
-AgonDev's `ez80-none-elf-as`). The last path is rust-analyzer's proc-macro server
+`ez80-none-elf-as`). The last path is rust-analyzer's proc-macro server
 (`stage1/libexec/rust-analyzer-proc-macro-srv`). Editors use it to expand proc macros, and it
 has to match this rustc. `sdk/make-dist` puts it in the tarball. Keep all three paths in one
 `./x build` invocation: each invocation recreates the stage1 sysroot with only what it built,
@@ -139,7 +145,7 @@ To run programs you need [fab-agon-emulator](https://github.com/tomm/fab-agon-em
 
 ```sh
 cd agon
-. tools/env.sh            # AgonDev on PATH, RUSTC=stage1 rustc, CARGO_BIN=bootstrap cargo
+. tools/env.sh            # binutils on PATH, RUSTC=stage1 rustc, CARGO_BIN=bootstrap cargo
 $CARGO_BIN run -p hello --release   # opens fab-agon-emulator, which runs it
 # Headless, printing the output (AGON_MOS in tools/env.sh selects the MOS firmware):
 AGON_EMULATOR=agon-cli-emulator $CARGO_BIN run -p smoke --release   # prints "0 failures"
@@ -158,8 +164,8 @@ sdk/make-dist --test
 ```
 
 writes `dist/agon-rust-<date>-<commit>-x86_64-linux.tar.xz` (about 100 MB) with rustc,
-cargo, the library sources, the `agon` crate, the examples and the AgonDev parts (`--no-agondev`
-leaves AgonDev out), and with `--test` unpacks it and builds programs with it in a clean
+cargo, the library sources, the `agon` crate, the examples and the binutils (`--no-binutils`
+leaves them out), and with `--test` unpacks it and builds programs with it in a clean
 environment (and runs them, with `AGON_EMULATOR=agon-cli-emulator`). Only files git tracks
 are packaged; the tarball is named after the root repository's commit.
 

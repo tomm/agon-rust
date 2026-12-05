@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
 # Package the Agon Rust toolchain as a self-contained tarball:
 #
-#   sdk/make-dist [--no-agondev] [--out DIR] [--test]
+#   sdk/make-dist [--no-binutils] [--out DIR] [--test]
 #
 # Takes the stage1 rustc built in rust/ (./x build --stage 1 compiler/rustc library) with
 # the prebuilt ez80-agon-mos core/alloc in its sysroot, the bootstrap's cargo, the standard
 # library sources (for rust-analyzer), the agon runtime crate (agon-rs)
-# and examples from agon/, and AgonDev's binutils ($AGONDEV/bin, default
-# ~/.local/agondev/bin), and writes DIR/agon-rust-<date>-<commit>-x86_64-linux.tar.xz
+# and examples from agon/, and the eZ80 GNU binutils (from tools/build-binutils, or
+# $AGON_BINUTILS), and writes DIR/agon-rust-<date>-<commit>-x86_64-linux.tar.xz
 # (DIR defaults to dist/). Usage of the result: sdk/README.md (included as README.md).
 #
-# --no-agondev  leave the binutils out; users then need AgonDev installed ($AGONDEV or
-#               ~/.local/agondev)
+# --no-binutils leave the binutils out; users then need ez80-none-elf-as etc. on PATH
 # --test        unpack the tarball in a temporary directory and build programs with it
 #               (a new project from agon-rust-new, and the smoke, asm, heap, mos and files
 #               examples) in a clean environment (no ~/.cargo, minimal PATH); runs them
@@ -25,19 +24,19 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 sdk="$root/sdk"
 out="$root/dist"
-with_agondev=1
+with_binutils=1
 run_test=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --no-agondev) with_agondev=0 ;;
+        --no-binutils) with_binutils=0 ;;
         --out) out="$2"; shift ;;
         --test) run_test=1 ;;
-        *) echo "usage: $0 [--no-agondev] [--out DIR] [--test]" >&2; exit 2 ;;
+        *) echo "usage: $0 [--no-binutils] [--out DIR] [--test]" >&2; exit 2 ;;
     esac
     shift
 done
 
-agondev="${AGONDEV:-$HOME/.local/agondev}"
+binutils="${AGON_BINUTILS:-$root/binutils/install}"
 rust_build="${RUST_BUILD_DIR:-$root/rust/build}"
 stage1="$rust_build/host/stage1"
 cargo_bin="$rust_build/x86_64-unknown-linux-gnu/stage0/bin/cargo"
@@ -49,9 +48,10 @@ die() { echo "make-dist: $*" >&2; exit 1; }
 compgen -G "$stage1/lib/rustlib/$host/lib/libstd-*.rlib" >/dev/null ||
     die "no host std in the stage1 sysroot: run ./x build --stage 1 compiler/rustc library src/tools/rust-analyzer/crates/proc-macro-srv-cli in rust/"
 compgen -G "$stage1/lib/rustlib/ez80-agon-mos/lib/libcore-*.rlib" >/dev/null ||
-    die "no ez80-agon-mos core in the stage1 sysroot: add the target to build.target (config/rust-bootstrap.toml) and rebuild with AgonDev on PATH"
+    die "no ez80-agon-mos core in the stage1 sysroot: add the target to build.target (config/rust-bootstrap.toml) and rebuild with the binutils on PATH"
 [[ -x "$cargo_bin" ]] || die "no bootstrap cargo at $cargo_bin"
-[[ $with_agondev == 0 || -x "$agondev/bin/ez80-none-elf-as" ]] || die "no AgonDev at $agondev (set AGONDEV, or --no-agondev)"
+[[ $with_binutils == 0 || -x "$binutils/bin/ez80-none-elf-as" ]] ||
+    die "no binutils in $binutils: run tools/build-binutils (or set AGON_BINUTILS, or --no-binutils)"
 for repo in "$root" "$root/rust" "$root/llvm-compiler-ez80"; do
     if [[ -n "$(git -C "$repo" status --porcelain --untracked-files=no)" ]]; then
         echo "make-dist: warning: $repo has uncommitted changes" >&2
@@ -109,16 +109,19 @@ find "$tc/lib/rustlib/$host" -name '*.so' -exec strip --strip-debug {} +
 # rust-analyzer reads the library sources from sysroot/lib/rustlib/src/rust/library.
 copy_tracked "$root/rust" library "$tc/lib/rustlib/src/rust"
 
-if [[ $with_agondev == 1 ]]; then
-    echo "make-dist: AgonDev's binutils" >&2
-    mkdir -p "$d/agondev/bin"
+if [[ $with_binutils == 1 ]]; then
+    echo "make-dist: binutils" >&2
+    mkdir -p "$d/binutils/bin"
     for t in as ld ld.bfd objcopy objdump ar ranlib nm size readelf strip addr2line strings; do
-        cp "$agondev/bin/ez80-none-elf-$t" "$d/agondev/bin/"
+        cp "$binutils/bin/ez80-none-elf-$t" "$d/binutils/bin/"
     done
-    cat > "$d/agondev/NOTICE" <<'NOTICE'
-bin/: GNU Binutils for ez80-none-elf, as AgonDev (https://github.com/AgonPlatform/agondev)
-ships them (GPL-3.0-or-later; sources at https://www.gnu.org/software/binutils/ and in the
-AgonDev project).
+    bu_version="$("$binutils/bin/ez80-none-elf-as" --version | sed -n '1s/.* //p')"
+    cat > "$d/binutils/NOTICE" <<NOTICE
+bin/: GNU Binutils $bu_version, unmodified, for the eZ80: licensed under the GNU General
+Public License, version 3 or later. Source: https://ftp.gnu.org/gnu/binutils/binutils-$bu_version.tar.xz
+Built with tools/build-binutils in https://github.com/tomm/agon-rust:
+  configure --target=z80-none-elf --program-prefix=ez80-none-elf- --disable-nls \\
+    --disable-werror --disable-gdb --disable-gdbserver --disable-sim --disable-gprofng
 NOTICE
 fi
 
@@ -150,7 +153,7 @@ cp "$sdk/install.sh" "$sdk/README.md" "$d/"
     echo "llvm-compiler-ez80    $(git -C "$root/llvm-compiler-ez80" rev-parse HEAD)"
     echo "rustc                 $("$stage1/bin/rustc" --version)"
     echo "cargo                 $("$cargo_bin" --version)"
-    [[ $with_agondev == 1 ]] && echo "AgonDev binutils        $("$agondev/bin/ez80-none-elf-as" --version | head -1)"
+    [[ $with_binutils == 1 ]] && echo "binutils              $("$binutils/bin/ez80-none-elf-as" --version | head -1)"
 } > "$d/VERSION"
 
 tarball="$out/$name-x86_64-linux.tar.xz"
@@ -168,11 +171,11 @@ if [[ $run_test == 1 ]]; then
     t="$(mktemp -d)"
     trap 'rm -rf "$stage" "$t"' EXIT
     tar -C "$t" -xJf "$tarball"
-    # A clean environment: no ~/.cargo, nothing on PATH but the system, no AgonDev unless
-    # bundled (else the given one).
+    # A clean environment: no ~/.cargo, nothing on PATH but the system, and the binutils
+    # only if bundled (else the given ones, on PATH).
     env -i HOME="$t/home" PATH=/usr/local/bin:/usr/bin:/bin TERM="${TERM:-dumb}" \
         ${AGON_EMULATOR:+AGON_EMULATOR="$AGON_EMULATOR"} ${AGON_MOS:+AGON_MOS="$AGON_MOS"} \
-        $([[ $with_agondev == 0 ]] && echo AGONDEV="$agondev") \
+        $([[ $with_binutils == 0 ]] && echo PATH="$binutils/bin:/usr/local/bin:/usr/bin:/bin") \
         bash -euo pipefail -c '
             mkdir -p "$HOME"
             # Install as a user would: run install.sh, then add what it prints to the

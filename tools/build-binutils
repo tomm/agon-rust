@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Builds GNU Binutils for the eZ80: the assembler and linker rustc runs for ez80-agon-mos,
+# and objcopy (ELF -> MOS .bin), ar and the rest.
+#
+#   tools/build-binutils [DIR]
+#
+# Downloads the pinned GNU release (checked against its SHA-256), configures it for
+# z80-none-elf (which covers the eZ80; programs are named ez80-none-elf-*, the names the
+# target uses), and installs it in DIR/install; DIR defaults to binutils/ in the repository
+# (gitignored) and also holds the download and the build. Does nothing if DIR/install already
+# has this version. Needs curl, a C compiler, make and xz.
+set -euo pipefail
+
+version=2.45
+sha256=c50c0e7f9cb188980e2cc97e4537626b1672441815587f1eab69d2a1bfbef5d2
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+dir="$(mkdir -p "${1:-$root/binutils}" && cd "${1:-$root/binutils}" && pwd)"
+inst="$dir/install"
+stamp="$inst/.version"
+log() { echo "build-binutils: $*" >&2; }
+
+if [[ -x "$inst/bin/ez80-none-elf-as" && "$(cat "$stamp" 2>/dev/null)" == "$version" ]]; then
+    log "GNU Binutils $version already in $inst"
+    exit 0
+fi
+
+tarball="$dir/binutils-$version.tar.xz"
+if [[ ! -f "$tarball" ]] || ! echo "$sha256  $tarball" | sha256sum -c --quiet - 2>/dev/null; then
+    log "downloading GNU Binutils $version"
+    curl -fsSL -o "$tarball.tmp" "https://ftp.gnu.org/gnu/binutils/binutils-$version.tar.xz"
+    echo "$sha256  $tarball.tmp" | sha256sum -c --quiet - || { log "checksum mismatch"; exit 1; }
+    mv "$tarball.tmp" "$tarball"
+fi
+
+rm -rf "$dir/src" "$dir/build" "$inst"
+mkdir -p "$dir/src" "$dir/build"
+tar -C "$dir/src" --strip-components=1 -xJf "$tarball"
+log "building in $dir/build"
+cd "$dir/build"
+# MAKEINFO=true: no texinfo needed (the manuals are not built).
+"$dir/src/configure" --prefix="$inst" --target=z80-none-elf --program-prefix=ez80-none-elf- \
+    --disable-nls --disable-werror --disable-gdb --disable-gdbserver --disable-sim \
+    --disable-gprofng MAKEINFO=true >"$dir/configure.log" 2>&1 ||
+    { log "configure failed, see $dir/configure.log"; exit 1; }
+make -j"$(nproc)" MAKEINFO=true >"$dir/make.log" 2>&1 ||
+    { log "make failed, see $dir/make.log"; exit 1; }
+make install-strip MAKEINFO=true >>"$dir/make.log" 2>&1 ||
+    { log "make install failed, see $dir/make.log"; exit 1; }
+echo "$version" > "$stamp"
+rm -rf "$dir/src" "$dir/build"
+log "installed GNU Binutils $version in $inst"

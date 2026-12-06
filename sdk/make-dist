@@ -137,14 +137,14 @@ fi
 
 echo "make-dist: examples, tools" >&2
 mkdir -p "$d/examples"
-for ex in hello smoke floats asm heap files mos vdp; do
+for ex in hello smoke floats asm heap files mos vdp gpiovideo; do
     copy_tracked "$root/agon/examples" "$ex" "$d/examples"
     sed -i "s|^agon = { path = \"[./]*/agon-rs\" }|agon = { git = \"$agon_repo\", tag = \"$agon_tag\" }|" \
         "$d/examples/$ex/Cargo.toml"
     grep -q "tag = \"$agon_tag\"" "$d/examples/$ex/Cargo.toml" || die "examples/$ex/Cargo.toml: no agon path dependency to replace"
 done
 # The examples workspace: agon/'s profiles, with the examples as members.
-sed -e 's|^members = .*|members = ["hello", "smoke", "floats", "asm", "heap", "files", "mos", "vdp"]|' \
+sed -e 's|^members = .*|members = ["hello", "smoke", "floats", "asm", "heap", "files", "mos", "vdp", "gpiovideo"]|' \
     "$root/agon/Cargo.toml" > "$d/examples/Cargo.toml"
 # The template's cargo config and toolchain file serve the examples too.
 copy_tracked "$sdk" template "$d"

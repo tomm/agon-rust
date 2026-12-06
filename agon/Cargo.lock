@@ -28,6 +28,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpiovideo"
+version = "0.1.0"
+dependencies = [
+ "agon",
+]
+
+[[package]]
 name = "heap"
 version = "0.1.0"
 dependencies = [

@@ -230,6 +230,8 @@ if [[ $run_test == 1 ]]; then
                 echo "make-dist: no mkfs.fat/mcopy: not running the files example" >&2
                 expect "^0 failures" -p mos --release
             fi
+            # Need a VDP or the GPIO video driver to run: built only.
+            cargo build --release -p vdp -p gpiovideo
         '
     echo "make-dist: test passed" >&2
 fi

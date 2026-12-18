@@ -17,7 +17,7 @@ and inline assembly (`asm!`).
 | `install.sh` | run once: registers the toolchain with rustup as `agon-rust` and prints the `PATH` line to add to your shell's startup file |
 | `toolchain/` | `rustc` (built against CE-Programming's eZ80 LLVM fork) with `core`, `alloc` and `compiler_builtins` prebuilt for `ez80-agon-mos`, `cargo`, `rust-analyzer`, host `std` for build scripts, the library sources (for rust-analyzer) |
 | `binutils/` | GNU Binutils 2.45 for the eZ80, as `ez80-none-elf-as`, `-ld`, `-objcopy`, … (unmodified; licence and source in `binutils/NOTICE`). Missing if the tarball was made with `--no-binutils`: then put GNU Binutils configured with `--target=z80-none-elf --program-prefix=ez80-none-elf-` on `PATH` (an [AgonDev](https://github.com/AgonPlatform/agondev) install has them) |
-| `bin/agon-rust-new` | creates a new project |
+| `bin/agon-rust-new` | creates a new project (`--moslet`: a moslet; see "Standard programs and moslets") |
 | `bin/agon-rust-run` | cargo runner: turns the linked ELF into a MOS `.bin` and runs it in fab-agon-emulator, or headless with `AGON_EMULATOR=agon-cli-emulator` (`AGON_SDCARD_IMG=1`: on a FAT SD card image; see Files) |
 | `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`), `files` (`agon::fs`), `mos` (`agon::mos`, `agon::atomic`), `vdp` (`agon::vdp`: graphics, sprites, sound; needs fab-agon-emulator or an Agon), `gpiovideo` (`agon::gpiovideo`: the EZ80 GPIO video driver's framebuffer, audio and keyboard; needs the driver loaded); each depends on the `agon` crate (see "The agon crate") |
 | `VERSION` | the git commits this was built from |
@@ -66,8 +66,9 @@ toolchain or unpacking a newer one (e.g. into the same place): it re-registers `
 * `rust-toolchain.toml`: selects the `agon-rust` toolchain where rustup is used (see
   "rustup and editors").
 
-The target's link settings (the `agon` crate's linker script, the memory layout) are built
-into the target, and its `core`/`alloc` come prebuilt, so nothing else is needed.
+The target's link settings (the `agon` crate's linker script and the memory layout, which
+the crate's `moslet` feature chooses) need no configuration, and its `core`/`alloc` come
+prebuilt, so nothing else is needed.
 
 ### The agon crate
 
@@ -112,6 +113,27 @@ $ ls target/ez80-agon-mos/release/mygame.elf
 emulator is configured, see below). The `.bin` is the program: copy it to the Agon's SD
 card and `load mygame.bin` then `run` (programs are linked to run at `0x040000`, where
 `load` puts them).
+
+### Standard programs and moslets
+
+A project builds one of MOS's two kinds of binary:
+
+| Kind | Loaded at | May use | Run with |
+| --- | --- | --- | --- |
+| standard program (default) | `0x040000` | `0x040000`–`0x0AFFFF` | `load mygame.bin` then `run`, or from `/bin/` by name |
+| moslet | `0x0B0000` | `0x0B0000`–`0x0B7FFF` (32 KiB, stack included) | from `/mos/` by name, as a MOS command (also from a running program, e.g. with `oscli`) |
+
+`agon-rust-new --moslet mytool` creates a moslet. The choice is the `agon` dependency's
+features in `Cargo.toml`, so changing it later is a one-word edit (then rebuild):
+
+```toml
+agon = { git = "https://github.com/tomm/agon-rs.git", tag = "v0.2.3", features = ["moslet"] }
+```
+
+With `features = []` it is a standard program. A program that does not fit, `.bss`
+included, fails to link ("the program and its .bss do not fit"); the heap and the stack
+share what is left (see the crate's `Heap`). `cargo run` loads the program wherever it was
+linked to run (`load mytool.bin &B0000`, `run &B0000`).
 
 Try the examples:
 

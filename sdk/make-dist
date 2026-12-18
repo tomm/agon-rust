@@ -12,8 +12,8 @@
 #
 # --no-binutils leave the binutils out; users then need ez80-none-elf-as etc. on PATH
 # --test        unpack the tarball in a temporary directory and build programs with it
-#               (a new project from agon-rust-new, and the smoke, asm, heap, mos and files
-#               examples) in a clean environment (no ~/.cargo, minimal PATH); runs them
+#               (new projects from agon-rust-new, a standard program and a moslet, and
+#               the smoke, asm, heap, mos and files examples) in a clean environment (no ~/.cargo, minimal PATH); runs them
 #               too, headless, if AGON_EMULATOR is set (e.g. AGON_EMULATOR=agon-cli-emulator;
 #               files only with mkfs.fat and mcopy)
 #
@@ -216,6 +216,9 @@ if [[ $run_test == 1 ]]; then
             agon-rust-new hello-agon
             (cd hello-agon && expect "Hello from Rust" --release)
             test -s hello-agon/target/ez80-agon-mos/release/hello-agon.elf
+            agon-rust-new --moslet moslet-agon
+            (cd moslet-agon && expect "Hello from Rust" --release)
+            [[ "$(od -An -tx1 -j0x40 -N3 moslet-agon/target/ez80-agon-mos/release/moslet-agon.bin)" == " 4d 4f 53" ]]
             cd "'"$t/$name"'/examples"
             expect "^0 failures" -p smoke --release
             expect "^0 failures" -p asm --release

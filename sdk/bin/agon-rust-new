@@ -1,9 +1,20 @@
 #!/usr/bin/env bash
-# Create a new Agon Rust program (target ez80-agon-mos):  agon-rust-new <name-or-path>
+# Create a new Agon Rust program (target ez80-agon-mos):
+#
+#   agon-rust-new [--moslet] <name-or-path>
+#
+# A standard program (loaded at 0x40000) by default; with --moslet, a moslet (loaded at
+# 0xB0000, 32 KiB). The project's Cargo.toml chooses it (the agon dependency's features),
+# so it can be changed later.
 set -euo pipefail
 sdk="$(cd "$(dirname "$0")/.." && pwd)"
+moslet=0
+if [[ "${1:-}" == --moslet ]]; then
+    moslet=1
+    shift
+fi
 if [[ $# -ne 1 || "$1" == -* ]]; then
-    echo "usage: agon-rust-new <name-or-path>" >&2
+    echo "usage: agon-rust-new [--moslet] <name-or-path>" >&2
     exit 2
 fi
 dir="$1"
@@ -27,4 +38,11 @@ if [[ -z "$tag" ]]; then
     echo "agon-rust-new: could not list agon-rs's tags; using agon $tag, this toolchain's" >&2
 fi
 sed -i -e "s|@NAME@|$(basename "$dir")|" -e "s|^\(agon = .*tag = \)\"[^\"]*\"|\1\"$tag\"|" "$dir/Cargo.toml"
-echo "Created $dir (agon $tag). Build with: cd $dir && cargo build --release"
+kind="a standard program"
+if [[ $moslet == 1 ]]; then
+    sed -i 's|^\(agon = .*features = \)\[\]|\1["moslet"]|' "$dir/Cargo.toml"
+    grep -q '^agon = .*features = \["moslet"\]' "$dir/Cargo.toml" ||
+        { echo "agon-rust-new: could not select moslet in $dir/Cargo.toml" >&2; exit 1; }
+    kind="a moslet"
+fi
+echo "Created $dir, $kind (agon $tag). Build with: cd $dir && cargo build --release"

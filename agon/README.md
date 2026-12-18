@@ -2,7 +2,8 @@
 
 A `no_std` Rust target for Agon MOS programs that run in the eZ80's **ADL mode**: 24-bit
 flat addresses, so `usize`/`isize` and pointers are 24 bits wide. Programs load at
-`0x040000`. The `agon` crate provides everything else they need: the startup code, the runtime
+`0x040000`, or at `0x0B0000` as moslets (the `agon` crate's `moslet` feature; see "Memory
+layout"). The `agon` crate provides everything else they need: the startup code, the runtime
 helpers the backend calls, the heap and the linker script. GNU Binutils (`ez80-none-elf-as`,
 `-ld`, `-objcopy`) assemble and link; there is no C library.
 
@@ -29,7 +30,7 @@ sum of squares 1..=10 = 385
 | `examples/mos` | `agon::mos` and `agon::atomic`: error messages, `oscli`, RTC, interrupt and keyboard vectors (calling the keyboard trampoline the way MOS does), MOS 3.2's keyboard events, restart vectors (hooking `rst 0x10`) and interrupt-driven VDP sends, UART1, I2C, raw SD card blocks (with `AGON_SDCARD_IMG=1`) |
 | `examples/vdp` | `agon::vdp`: modes and screen readback, colours, shapes, a bitmap from a buffer as a sprite, sound. Needs a real VDP: run it in fab-agon-emulator (plain `cargo run`) |
 | `examples/gpiovideo` | `agon::gpiovideo`: lists the modes, draws in mode 2 and scrolls it through the scanline offsets, a pre-image callback, audio, keyboard events. Needs the driver loaded (see "GPIO video") |
-| `tools/agon-rust-run` | cargo runner: ELF → MOS `.bin`, then starts `fab-agon-emulator` with the target directory as SD card and an `autoexec.txt` that runs it; with `AGON_EMULATOR=agon-cli-emulator`, runs it headless and prints its output (`AGON_TIMEOUT` seconds; `AGON_SDCARD_IMG=1` for a FAT image as SD card) |
+| `tools/agon-rust-run` | cargo runner: ELF → MOS `.bin` (loaded where the ELF's entry point is: `&40000`, or `&B0000` for a moslet), then starts `fab-agon-emulator` with the target directory as SD card and an `autoexec.txt` that runs it; with `AGON_EMULATOR=agon-cli-emulator`, runs it headless and prints its output (`AGON_TIMEOUT` seconds; `AGON_SDCARD_IMG=1` for a FAT image as SD card) |
 | `tools/test-libcalls` | generated tests of the runtime helpers (`../agon-rs/asm`; results and register preservation) run in the emulator: 2064 tests, in three programs (all of them do not fit in memory). Links the `compiler_builtins` rlib in rustc's sysroot; float cases come from `tools/float_cases.py` |
 | `../sdk/make-dist` | packages rustc, cargo, the library sources, the `agon` crate, the examples and the binutils as `dist/agon-rust-<date>-<commit>-x86_64-linux.tar.xz` (`--test` checks the result in a clean environment); `../sdk/README.md` is the README for its users |
 | `../tools/z80trace` | runs a `.bin` on the `ez80` CPU core with an optional per-instruction trace (debugging); pass `_main`'s address as entry to skip the startup code |
@@ -44,10 +45,11 @@ fab-agon-emulator's `fab-agon-emulator` and `agon-cli-emulator` on `PATH` (`AGON
 * The CE LLVM backend has no object-file writer, so the target sets the new
   `external_assembler` target option: rustc emits assembly (`-z80-gas-style`) and runs
   `ez80-none-elf-as -march=ez80+full` to make each `.o`. Linking uses `ez80-none-elf-ld`
-  with the `agon` crate's linker script, `agon.ld`. The target spec passes `-Tagon.ld` and
-  the memory layout (`RAM_START`, `RAM_SIZE`), and the crate's build script puts the script
-  on the search path and links the crate's assembly whole (`libagon_rt.a`), so programs need
-  no `rustflags`.
+  with the `agon` crate's linker script, `agon.ld`. The target spec passes `-Tagon.ld` (and
+  default `RAM_START`, `RAM_SIZE`), and the crate's build script puts the script on the
+  search path, with the memory layout it includes (`agon-memory.ld`, see "Memory
+  layout"), and links the crate's assembly whole (`libagon_rt.a`), so programs need no
+  `rustflags`.
 * `core`, `alloc` and `compiler_builtins` are prebuilt in rustc's sysroot, like a rustup
   target: `../config/rust-bootstrap.toml` lists `ez80-agon-mos` in `build.target`
   (`no-std`, so bootstrap enables `compiler-builtins-mem`). Std is built without debug
@@ -60,6 +62,24 @@ fab-agon-emulator's `fab-agon-emulator` and `agon-cli-emulator` on `PATH` (`AGON
   `__frameset`, …) with register-based conventions: see "Runtime helpers" below.
   128-bit helpers (`__udivti3`, …) come from `compiler_builtins`.
 
+## Memory layout: standard programs and moslets
+
+MOS runs two kinds of binary, and the `agon` crate's `moslet` feature picks which one a
+program is linked as:
+
+| Kind | `RAM_START` | `RAM_SIZE` | RAM |
+| --- | --- | --- | --- |
+| standard (default) | `0x40000` | `0x70000` | `0x40000`–`0xAFFFF` |
+| moslet (`features = ["moslet"]`) | `0xB0000` | `0x8000` | `0xB0000`–`0xB7FFF` |
+
+The crate's build script writes them to `agon-memory.ld`, which `agon.ld` includes; its
+assignments override the target spec's `--defsym` defaults (and `-C link-arg=--defsym=…`).
+`agon.ld` checks that the image and `.bss` fit below `RAM_START + RAM_SIZE`, where the
+stack starts. MOS runs a moslet from `/mos/` as a command, even while a standard program
+is running (whose memory it leaves alone). `tools/agon-rust-run` reads the load address
+from the ELF's entry point and loads and runs the program there. To try an example as a
+moslet: `$CARGO_BIN run -p hello --release --features agon/moslet`.
+
 ## Heap (`alloc`)
 
 The `agon` crate makes `agon::Heap` the `#[global_allocator]` (feature `global-allocator`,
@@ -68,8 +88,7 @@ collections. Types aligned to more than 1 byte (`#[repr(align(N))]`) get over-al
 blocks. Programs that do not use `alloc` are unchanged (the allocator is not linked).
 
 The heap (`../agon-rs/src/heap.rs`) runs from the end of `.bss` up towards the stack, which
-starts at the top of the program's RAM, `RAM_START + RAM_SIZE`: the target spec sets them,
-and a program can override them with `-C link-arg=--defsym=RAM_SIZE=…`. The heap grows only
+starts at the top of the program's RAM, `RAM_START + RAM_SIZE` (see "Memory layout"). The heap grows only
 up to a reserve below the current SP: 4 KiB, or what `agon::set_stack_reserve` sets (it is
 read whenever the heap grows). An allocation that does not fit fails: `try_reserve` returns
 an error, and an infallible allocation panics with "memory allocation of N bytes failed".

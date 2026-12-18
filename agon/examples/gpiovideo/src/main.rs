@@ -8,18 +8,19 @@
 
 extern crate alloc;
 
+use agon::atomic::AtomicUsize;
 use agon::gpiovideo::{GpioVideo, mode_flags};
 use agon::println;
 use alloc::vec;
-use core::ptr::{addr_of, addr_of_mut};
 
 const MODE: u8 = 2;
 
-/// Counted by the pre-image callback (in the driver's interrupt).
-static mut CALLBACKS: usize = 0;
+/// Counted by the pre-image callback (in the driver's interrupt), its only writer; the
+/// program reads it whole.
+static CALLBACKS: AtomicUsize = AtomicUsize::new(0);
 
 extern "C" fn pre_image() {
-    unsafe { addr_of_mut!(CALLBACKS).write_volatile(addr_of!(CALLBACKS).read_volatile() + 1) };
+    CALLBACKS.store(CALLBACKS.load() + 1);
 }
 
 #[unsafe(no_mangle)]
@@ -99,7 +100,7 @@ pub extern "C" fn main() -> isize {
     video.stop();
     unsafe { video.set_scanline_offsets(saved_offsets) };
     video.set_framebuffer(saved_fb);
-    println!("{frames} frames, {} pre-image callbacks, {phase} audio packets", unsafe { addr_of!(CALLBACKS).read_volatile() });
+    println!("{frames} frames, {} pre-image callbacks, {phase} audio packets", CALLBACKS.load());
     if let Some(e) = key {
         println!("stopped by key {:?}", e);
     }

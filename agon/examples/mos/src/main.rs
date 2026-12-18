@@ -9,6 +9,7 @@
 #![no_std]
 #![no_main]
 
+use agon::atomic::{AtomicBits, AtomicCounter, AtomicFlag, AtomicUsize, TryLock};
 use agon::io::{ErrorKind, Result};
 use agon::mos::{self, I2cSpeed, KeyEvent, RtcSet, SD_BLOCK, SdUnlockCode, UartConfig};
 use agon::println;
@@ -70,9 +71,10 @@ unsafe extern "C" {
 
 static mut KEY: Option<KeyEvent> = None;
 
-// A restart 0x10 (VDU output) handler that counts calls, then goes on to the previous one.
+// A restart 0x10 (VDU output) handler that counts calls (`inc (hl)` on an AtomicCounter),
+// then goes on to the previous one.
 #[unsafe(no_mangle)]
-static mut RST10_COUNT: usize = 0;
+static RST10_COUNT: AtomicCounter = AtomicCounter::new(0);
 #[unsafe(no_mangle)]
 static mut RST10_PREV: usize = 0;
 global_asm!(
@@ -80,9 +82,10 @@ global_asm!(
     ".global _rst10_hook",
     "_rst10_hook:",
     "push hl",
-    "ld hl, (_RST10_COUNT)",
-    "inc hl",
-    "ld (_RST10_COUNT), hl",
+    "push af",
+    "ld hl, _RST10_COUNT",
+    "inc (hl)",
+    "pop af",
     "ld hl, (_RST10_PREV)",
     "ex (sp), hl",
     "ret",
@@ -91,10 +94,11 @@ unsafe extern "C" {
     fn rst10_hook();
 }
 
-static mut SENT: bool = false;
+/// Set by the `uart0_async_send` callback (from MOS's UART0 interrupt).
+static SENT: AtomicFlag = AtomicFlag::new(false);
 
 extern "C" fn on_sent() {
-    unsafe { (&raw mut SENT).write_volatile(true) };
+    SENT.set();
 }
 
 extern "C" fn on_key(event: &KeyEvent) {
@@ -185,6 +189,61 @@ fn vectors() {
     unsafe { mos::set_kb_vector(None) };
 }
 
+/// `agon::atomic`, from one side (the interrupt-side uses are `SENT` and `RST10_COUNT`).
+fn atomics() {
+    let flag = AtomicFlag::new(false);
+    check("AtomicFlag::take when clear", !flag.take());
+    flag.set();
+    check("AtomicFlag::is_set", flag.is_set());
+    check("AtomicFlag::take when set", flag.take() && !flag.is_set() && !flag.take());
+    flag.set();
+    flag.clear();
+    check("AtomicFlag::clear", !flag.is_set());
+
+    let n = AtomicCounter::new(0);
+    check("AtomicCounter::try_decrement at 0", !n.try_decrement() && n.load() == 0);
+    n.increment();
+    n.increment();
+    check("AtomicCounter::increment", n.load() == 2);
+    check("AtomicCounter::try_decrement", n.try_decrement() && n.load() == 1);
+    check("AtomicCounter::decrement to 0", n.decrement() && n.load() == 0);
+    check("AtomicCounter::decrement wraps", !n.decrement() && n.load() == 255);
+    n.increment();
+    check("AtomicCounter::increment wraps", n.load() == 0);
+    n.store(127);
+    check("AtomicCounter::try_decrement at 127", n.try_decrement() && n.load() == 126);
+    n.store(2);
+    check("AtomicCounter::decrement not to 0", !n.decrement() && n.load() == 1);
+
+    let bits = AtomicBits::new(0b1000_0001);
+    bits.set(0b0001_0010);
+    check("AtomicBits::set", bits.load() == 0b1001_0011);
+    bits.clear(0b1000_0010);
+    check("AtomicBits::clear", bits.load() == 0b0001_0001);
+    let mut byte = 0xF0u8;
+    let mask = core::hint::black_box(0x30u8); // a mask not known at compile time
+    unsafe { agon::atomic::clear_bits(&mut byte, mask) };
+    unsafe { agon::atomic::set_bits(&mut byte, mask >> 4) };
+    check("clear_bits/set_bits (runtime mask)", byte == 0xC3);
+
+    let lock = TryLock::new();
+    check("TryLock::try_lock when free", !lock.is_locked() && lock.try_lock() && lock.is_locked());
+    check("TryLock::try_lock when held", !lock.try_lock());
+    lock.unlock();
+    check("TryLock::unlock", !lock.is_locked() && lock.try_lock());
+
+    let x = AtomicUsize::new(0x123456);
+    check("AtomicUsize::load", x.load() == 0x123456);
+    x.store(0xFEDCBA);
+    check("AtomicUsize::store", x.load() == 0xFEDCBA);
+
+    check("AsyncVdpWriter claim", {
+        let first = AsyncVdpWriter::new();
+        let second = AsyncVdpWriter::new();
+        first.is_some() && second.is_none()
+    } && AsyncVdpWriter::new().is_some());
+}
+
 fn mos_3_2() {
     // Nothing presses keys in the emulator; just drain the buffer.
     let mut events = 0;
@@ -205,7 +264,7 @@ fn mos_3_2() {
         agon::putch(b'<');
         agon::putch(b'>');
         agon::putch(b' ');
-        let count = unsafe { (&raw const RST10_COUNT).read_volatile() };
+        let count = RST10_COUNT.load();
         let back = unsafe { mos::set_reset_vector(0x10, prev) };
         println!();
         check("set_reset_vector hook sees rst 0x10", count == 3);
@@ -228,7 +287,8 @@ fn mos_3_2() {
     check_ok("uart0_async_send", first);
     check_err("uart0_async_send while busy", second, ErrorKind::ResourceBusy);
     check("uart0_async_send finishes", !busy);
-    check("uart0_async_send calls on_done", unsafe { (&raw const SENT).read_volatile() });
+    check("uart0_async_send calls on_done", SENT.take());
+    check("AtomicFlag::take clears it", !SENT.is_set());
 }
 
 /// `AsyncVdpWriter`: double-buffered sends over `uart0_async_send`. The lines it sends say
@@ -352,6 +412,7 @@ pub extern "C" fn main() -> isize {
     errors_and_commands();
     rtc();
     vectors();
+    atomics();
     mos_3_2();
     async_vdp();
     uart();

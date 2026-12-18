@@ -19,7 +19,7 @@ and inline assembly (`asm!`).
 | `binutils/` | GNU Binutils 2.45 for the eZ80, as `ez80-none-elf-as`, `-ld`, `-objcopy`, … (unmodified; licence and source in `binutils/NOTICE`). Missing if the tarball was made with `--no-binutils`: then put GNU Binutils configured with `--target=z80-none-elf --program-prefix=ez80-none-elf-` on `PATH` (an [AgonDev](https://github.com/AgonPlatform/agondev) install has them) |
 | `bin/agon-rust-new` | creates a new project |
 | `bin/agon-rust-run` | cargo runner: turns the linked ELF into a MOS `.bin` and runs it in fab-agon-emulator, or headless with `AGON_EMULATOR=agon-cli-emulator` (`AGON_SDCARD_IMG=1`: on a FAT SD card image; see Files) |
-| `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`), `files` (`agon::fs`), `mos` (`agon::mos`), `vdp` (`agon::vdp`: graphics, sprites, sound; needs fab-agon-emulator or an Agon), `gpiovideo` (`agon::gpiovideo`: the EZ80 GPIO video driver's framebuffer, audio and keyboard; needs the driver loaded); each depends on the `agon` crate (see "The agon crate") |
+| `examples/` | `hello`, `smoke` (broad compiler test), `floats`, `asm`, `heap` (`alloc`), `files` (`agon::fs`), `mos` (`agon::mos`, `agon::atomic`), `vdp` (`agon::vdp`: graphics, sprites, sound; needs fab-agon-emulator or an Agon), `gpiovideo` (`agon::gpiovideo`: the EZ80 GPIO video driver's framebuffer, audio and keyboard; needs the driver loaded); each depends on the `agon` crate (see "The agon crate") |
 | `VERSION` | the git commits this was built from |
 
 ## Requirements

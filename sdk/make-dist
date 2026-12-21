@@ -137,7 +137,7 @@ fi
 
 echo "make-dist: examples, tools" >&2
 mkdir -p "$d/examples"
-for ex in hello smoke floats asm heap files mos vdp gpiovideo; do
+for ex in hello smoke floats asm heap files mos vdp gpiovideo net curl; do
     copy_tracked "$root/agon/examples" "$ex" "$d/examples"
     sed -i "s|^agon = { path = \"[./]*/agon-rs\" }|agon = { git = \"$agon_repo\", tag = \"$agon_tag\" }|" \
         "$d/examples/$ex/Cargo.toml"

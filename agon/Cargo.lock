@@ -4,10 +4,17 @@ version = 4
 
 [[package]]
 name = "agon"
-version = "0.2.3"
+version = "0.2.4"
 
 [[package]]
 name = "asm"
+version = "0.1.0"
+dependencies = [
+ "agon",
+]
+
+[[package]]
+name = "curl"
 version = "0.1.0"
 dependencies = [
  "agon",
@@ -50,6 +57,13 @@ dependencies = [
 
 [[package]]
 name = "mos"
+version = "0.1.0"
+dependencies = [
+ "agon",
+]
+
+[[package]]
+name = "net"
 version = "0.1.0"
 dependencies = [
  "agon",

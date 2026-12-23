@@ -28,7 +28,7 @@ sum of squares 1..=10 = 385
 | `examples/heap` | `alloc`: `Box`, `Vec`, `String`, `format!`, `BTreeMap`, `VecDeque`, `Rc`, over-aligned types, a random alloc/realloc/free stress test, running out of memory |
 | `examples/files` | `agon::fs`: files, seeking, directories, renaming, errors (run with `AGON_SDCARD_IMG=1`, see "Files") |
 | `examples/net` | `agon::net`: TCP and UDP through the emulated ESP8266 on UART1, against `examples/net/echo_server.py` (see "Networking") |
-| `examples/curl` | a tiny `curl`: `curl [-o file] http://host[:port]/path` prints the body of the response, or saves it to a file, through `agon::net` (Wi-Fi already joined); its URL comes from `agon::env::args` (`$CARGO_BIN run -p curl --release -- http://example.com/` with the variables from "Networking") |
+| `examples/curl` | a tiny `curl`: `curl [-v] [-o file] URL` prints the body of the response, or saves it to a file, through `agon::net` (Wi-Fi already joined). URLs are `http://`, `https://` (through the module's TLS, see "Networking") and `ftp://[user:password@]host/path` (passive mode, anonymous by default; a path ending in `/` lists the directory). `-v` prints `AT+GMR`; its URL comes from `agon::env::args` (`$CARGO_BIN run -p curl --release -- http://example.com/` with the variables from "Networking") |
 | `examples/mos` | `agon::mos` and `agon::atomic`: error messages, `oscli`, RTC, interrupt and keyboard vectors (calling the keyboard trampoline the way MOS does), MOS 3.2's keyboard events, restart vectors (hooking `rst 0x10`) and interrupt-driven VDP sends, UART1, I2C, raw SD card blocks (with `AGON_SDCARD_IMG=1`) |
 | `examples/vdp` | `agon::vdp`: modes and screen readback, colours, shapes, a bitmap from a buffer as a sprite, sound. Needs a real VDP: run it in fab-agon-emulator (plain `cargo run`) |
 | `examples/gpiovideo` | `agon::gpiovideo`: lists the modes, draws in mode 2 and scrolls it through the scanline offsets, a pre-image callback, audio, keyboard events. Needs the driver loaded (see "GPIO video") |
@@ -365,6 +365,13 @@ s.write_all(b"GET / HTTP/1.0\r\n\r\n")?;          // agon::io::{Read, Write}
 let n = s.read(&mut buf)?;
 let u = net.udp_connect("10.0.0.1:123", 0)?;         // connected UDP: send / recv(_from)
 ```
+
+`tls_connect` opens a TLS connection (`AT+CIPSTART=...,"SSL",...`): the module does the
+encryption and the stream carries plain data, like `tcp_connect`'s. Certificates are not
+checked. Reads use passive receive mode, which the NONOS AT 1.x firmware (most ESP-01s)
+does not support for SSL links: it pushes the data instead, and `read` then fails with
+`Unsupported`. ESP-AT 2.x and ESP_ATMod work. The emulator does TLS with rustls, without
+checking certificates, and keeps passive mode for it.
 
 There is also `lookup_host`, `local_ip`, read timeouts and non-blocking reads (`TimedOut`,
 `WouldBlock`), `shutdown`, and `Esp8266::command` for raw AT commands. There is no

@@ -218,7 +218,13 @@ if [[ $run_test == 1 ]]; then
             test -s hello-agon/target/ez80-agon-mos/release/hello-agon.elf
             agon-rust-new --moslet moslet-agon
             (cd moslet-agon && expect "Hello from Rust" --release)
-            [[ "$(od -An -tx1 -j0x40 -N3 moslet-agon/target/ez80-agon-mos/release/moslet-agon.bin)" == " 4d 4f 53" ]]
+            # The MOS header ("MOS" at 0x40) of the moslet. Only `cargo run` (the runner)
+            # makes the .bin, and without an emulator expect only builds: make it as the
+            # runner does.
+            m=moslet-agon/target/ez80-agon-mos/release/moslet-agon
+            ez80-none-elf-objcopy -O binary "$m.elf" "$m.bin"
+            [[ "$(od -An -tx1 -j0x40 -N3 "$m.bin")" == " 4d 4f 53" ]] ||
+                { echo "make-dist: no MOS header in $m.bin" >&2; exit 1; }
             cd "'"$t/$name"'/examples"
             expect "^0 failures" -p smoke --release
             expect "^0 failures" -p asm --release
